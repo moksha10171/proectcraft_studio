@@ -106,7 +106,7 @@ export function Signals({ events, timeUs, dropped }: { events: TraceEvent[]; tim
             <path d={`M${GUTTER} ${high}H${GUTTER + PLOT} M${GUTTER} ${low}H${GUTTER + PLOT}`} className="signal-guide" />
             <path d={d} className="signal-line analog" />
             <text x={GUTTER + 4} y={high + 8} className="signal-tick">5 V</text><text x={GUTTER + 4} y={low - 2} className="signal-tick">0 V</text>
-            {shown && <text x={GUTTER + PLOT - 4} y={high + 8} textAnchor="end" className="signal-label">{shown.volts.toFixed(2)} V</text>}
+            {shown && <text x={GUTTER + PLOT - 4} y={shown.volts > 2.5 ? low - 3 : high + 9} textAnchor="end" className="signal-label">{shown.volts.toFixed(2)} V</text>}
           </g>
         })}
         <line x1={GUTTER} x2={GUTTER + PLOT} y1={height - 24} y2={height - 24} className="signal-guide" />

@@ -229,6 +229,52 @@ try {
     assert.ok(piTrace.some(e => e.pin === 'GPIO17' && e.value === 1), 'the gpiozero callback lit the LED')
   }
 
+  // Servo and buzzer: what the part shows is derived from the pulses the running program puts on its pin.
+  {
+    const create = async (board, template, name) => {
+      await page.getByRole('button', { name: 'New project', exact: true }).click()
+      const dialog = page.getByRole('dialog')
+      await dialog.getByLabel('Project name', { exact: true }).fill(name)
+      await dialog.getByLabel('Target board').selectOption(board)
+      await dialog.getByRole('button', { name: template }).click()
+      const created = page.waitForResponse(r => r.url().endsWith('/api/workbench/projects') && r.request().method() === 'POST')
+      await dialog.getByRole('button', { name: 'Create experiment' }).click()
+      return (await created).json()
+    }
+    const buildAndRun = async (project, label) => {
+      const built = page.waitForResponse(r => r.url().endsWith(`/projects/${project.id}/build`), { timeout: 150_000 })
+      await page.getByRole('button', { name: label, exact: true }).click()
+      const result = await (await built).json()
+      assert.equal(result.status, 'passed', result.output)
+      await page.getByRole('button', { name: 'Run', exact: true }).click()
+    }
+    const part = name => page.getByRole('button', { name })
+    if (cli.arduinoCli) {
+      const servo = await create('uno', /Servo control/, 'Browser servo experiment')
+      await buildAndRun(servo, 'Build')
+      await part(/Servo at 90 degrees, driven by D9/).waitFor({ timeout: 20_000 })
+      await page.getByRole('slider', { name: /wiper position/ }).fill('100')
+      await part(/Servo at 180 degrees, driven by D9/).waitFor({ timeout: 20_000 })
+      await page.getByRole('slider', { name: /wiper position/ }).fill('0')
+      await part(/Servo at 0 degrees, driven by D9/).waitFor({ timeout: 20_000 })
+      await page.getByRole('button', { name: 'Stop', exact: true }).click()
+
+      const buzzer = await create('uno', /Buzzer melody/, 'Browser buzzer experiment')
+      await buildAndRun(buzzer, 'Build')
+      const sound = page.getByRole('button', { name: /Sound off/ })
+      await sound.click()
+      assert.equal(await page.getByRole('button', { name: /Sound on/ }).getAttribute('aria-pressed'), 'true')
+      await part(/Buzzer sounding (262|330|392|523) hertz, driven by D8/).waitFor({ timeout: 20_000 })
+      await part(/Buzzer silent, driven by D8/).waitFor({ timeout: 20_000 })
+      await page.getByRole('button', { name: /Sound on/ }).click()
+      await page.getByRole('button', { name: 'Stop', exact: true }).click()
+    }
+    const piServo = await create('pi4', /Servo control/, 'Browser Pi servo')
+    await buildAndRun(piServo, 'Check syntax')
+    await part(/Servo at 180 degrees, driven by GPIO18/).waitFor({ timeout: 90_000 })
+    await page.getByRole('button', { name: 'Stop', exact: true }).click()
+  }
+
   // Real Python parser path, without execution or an API key.
   const syntax = await page.request.post(origin + '/api/compile', { data: {
     deviceMode: 'raspberry-pi', files: [{ name: 'main.py', content: 'raise RuntimeError("never executed")' }],
@@ -349,7 +395,7 @@ try {
   await page.getByRole('dialog').waitFor()
   assert.equal(await page.locator('body').evaluate(el => el.scrollWidth <= window.innerWidth), true)
   assert.deepEqual(errors, [])
-  console.log('Project creation, local editor, build/availability, firmware capture, stale status, export/import, assistant draft-verify-review loop, serial plotter, LED glow, Raspberry Pi simulation and mobile circuit checks passed.')
+  console.log('Project creation, local editor, build/availability, firmware capture, stale status, export/import, assistant draft-verify-review loop, serial plotter, LED glow, Raspberry Pi simulation, servo and buzzer, and mobile circuit checks passed.')
 } finally {
   await browser.close()
 }

@@ -93,7 +93,11 @@ export class PythonEngine implements Engine {
   run(us: number) {
     this.timeUs += us
     this.deliver(this.timeUs)
-    if (!this.noticed && this.timeUs >= this.outcome.endUs && (this.outcome.ended || this.outcome.error)) {
+    const lastEventUs = this.events.length ? this.events[this.events.length - 1][1] : 0
+    if (this.outcome.truncated && !this.noticed && this.timeUs >= lastEventUs) {
+      this.noticed = true
+      this.notice = 'Too many PWM edges to record: pin edges stop here although the script keeps running.'
+    } else if (!this.noticed && this.timeUs >= this.outcome.endUs && (this.outcome.ended || this.outcome.error)) {
       this.noticed = true
       this.notice = this.outcome.error ? `The script stopped with an error: ${this.outcome.error}` : 'The script finished. Pin levels stay as the script left them.'
     } else if (!this.noticed && this.timeUs >= this.outcome.endUs) {

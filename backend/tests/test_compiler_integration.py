@@ -88,3 +88,13 @@ async def test_assistant_fixes_its_own_compile_error_before_hand_over(client):
     assert patch_event['verification']['build']['status'] == 'passed'
     assert not any(e.get('label') == 'Verify proposal build' for e in events if e['type'] == 'tool_call_start')
     assert client.get(f'/api/workbench/projects/{project["id"]}').json()['revision'] == 1
+
+
+@pytest.mark.skipif(not avr_available(), reason='Install Arduino CLI and arduino:avr core')
+@pytest.mark.parametrize('template', ['servo', 'buzzer'])
+def test_part_templates_build_for_every_arduino_board(client, template):
+    """The servo template needs its declared library: arduino-cli lib install Servo@1.3.0."""
+    for board in ('uno', 'nano', 'mega'):
+        project = client.post('/api/workbench/projects', json={'name': template, 'boardId': board, 'template': template}).json()
+        run = client.post(f'/api/workbench/projects/{project["id"]}/build', json={'revision': 1}).json()
+        assert run['status'] == 'passed', run['output']

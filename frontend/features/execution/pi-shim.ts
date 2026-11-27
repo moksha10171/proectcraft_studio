@@ -4,7 +4,7 @@
  * is deterministic, and the script's pin activity is recorded as a trace. Nothing here talks to hardware.
  *
  * Modelled: GPIO modes, outputs, inputs with pull-ups, software PWM, edge callbacks, LED/PWMLED/Buzzer/
- * Button, print() output. Not modelled: threads, I2C/SPI/UART, other libraries' hardware access.
+ * Button/Servo/AngularServo/TonalBuzzer, print() output. Not modelled: threads, I2C/SPI/UART, other libraries' hardware access.
  */
 export const PI_SHIM = String.raw`
 import sys, types, json, heapq, traceback, math, builtins
@@ -15,7 +15,7 @@ class _TimeLimit(BaseException):
 _BOARD_TO_BCM = {3: 2, 5: 3, 7: 4, 8: 14, 10: 15, 11: 17, 12: 18, 13: 27, 15: 22, 16: 23, 18: 24, 19: 10, 21: 9,
                  22: 25, 23: 11, 24: 8, 26: 7, 29: 5, 31: 6, 32: 12, 33: 13, 35: 19, 36: 16, 37: 26, 38: 20, 40: 21}
 _VALID_BCM = set(range(2, 28))
-_EDGE_BUDGET = 8000
+_EDGE_BUDGET = 40000  # Enough for 30 s of a 50 Hz servo, or about 20 s of a 1 kHz tone.
 
 class _Sim:
     def __init__(self, limit_us, inputs):
@@ -29,6 +29,7 @@ class _Sim:
         self.pull = {}        # bcm -> 'up' | 'down' | None
         self.ext = {}         # bcm -> False while an external part drives the pin low
         self.pwm = {}         # bcm -> [freq, duty, started_us]
+        self.pwm_token = {}   # bcm -> generation, so a superseded change is never applied
         self.emitted = {}     # bcm -> last level written to the trace
         self.watch = {}       # bcm -> [(edge, fn)]
         self.edge_budget = _EDGE_BUDGET
@@ -106,6 +107,15 @@ class _Sim:
                         self.emitted[pin] = value
                         self.events.append(['p', int(round(when)), 'GPIO%d' % pin, value])
                 k += 1
+
+    def cancel_rise(self, pin):
+        """Stopping PWM exactly on a cycle boundary must not leave a zero-width pulse."""
+        name = 'GPIO%d' % pin
+        for i in range(len(self.events) - 1, max(-1, len(self.events) - 20), -1):
+            if self.events[i] == ['p', int(round(self.now)), name, 1]:
+                del self.events[i]
+                self.emitted[pin] = 0
+                return
 
     def set_duty(self, pin, duty):
         self.events.append(['d', self.now, 'GPIO%d' % pin, duty])
@@ -260,16 +270,27 @@ class _PWM:
         self.running = False
     def _apply(self):
         sim = _s()
-        if self.running:
-            sim.pwm[self.pin] = [self.freq, self.duty, sim.now]
-            sim.set_duty(self.pin, self.duty)
-            sim.level[self.pin] = 1 if self.duty >= 100 else 0
-            if self.duty >= 100:
-                sim.emit_pin(self.pin, 1)
-            elif self.duty <= 0:
-                sim.emit_pin(self.pin, 0)
-            else:
-                sim.emit_pin(self.pin, 1)
+        if not self.running:
+            return
+        pin, freq, duty = self.pin, self.freq, self.duty
+        token = sim.pwm_token[pin] = sim.pwm_token.get(pin, 0) + 1
+        def begin():
+            if sim.pwm_token.get(pin) != token:
+                return
+            sim.pwm[pin] = [freq, duty, sim.now]
+            sim.level[pin] = 1 if duty >= 100 else 0
+            sim.emit_pin(pin, 1 if duty > 0 else 0)
+        sim.set_duty(pin, duty)
+        current = sim.pwm.get(pin)
+        if current and 0 < current[1] < 100:
+            # Take effect at the next cycle boundary, so no pulse is stretched or cut short.
+            old_freq, _, started = current
+            period = 1e6 / old_freq
+            boundary = started + math.ceil((sim.now - started) / period - 1e-9) * period
+            if boundary > sim.now:
+                sim.at(int(round(boundary)), begin)
+                return
+        begin()
     def start(self, duty_cycle):
         if not 0.0 <= duty_cycle <= 100.0:
             raise ValueError('dutycycle must have a value from 0.0 to 100.0')
@@ -289,8 +310,10 @@ class _PWM:
     def stop(self):
         sim = _s()
         self.running = False
+        sim.pwm_token[self.pin] = sim.pwm_token.get(self.pin, 0) + 1
         sim.pwm.pop(self.pin, None)
         sim.set_duty(self.pin, None)
+        sim.cancel_rise(self.pin)
         sim.emit_pin(self.pin, 0)
         sim.level[self.pin] = 0
 
@@ -456,11 +479,117 @@ class Button:
     def close(self):
         _s().mode.pop(self.pin, None)
 
+class Servo:
+    """Hobby servo: a 50 Hz pulse whose width sets the position (value -1..1, None to stop pulsing)."""
+    def __init__(self, pin=None, initial_value=0.0, min_pulse_width=1/1000, max_pulse_width=2/1000, frame_width=20/1000, pin_factory=None):
+        if not 0 < min_pulse_width < max_pulse_width < frame_width:
+            raise ValueError('Pulse widths must satisfy 0 < min_pulse_width < max_pulse_width < frame_width')
+        self.pin = _bcm(pin)
+        self._min, self._max, self._frame = min_pulse_width, max_pulse_width, frame_width
+        sim = _s()
+        sim.numbering = sim.numbering or 'BCM'
+        sim.setup_out(self.pin, 0)
+        self._pwm = _PWM(None, 1.0 / frame_width, bcm=self.pin)
+        self._value = None
+        self.value = initial_value
+    @property
+    def value(self):
+        return self._value
+    @value.setter
+    def value(self, v):
+        if v is None:
+            self._value = None
+            if self._pwm.running:
+                self._pwm.stop()
+            return
+        if not -1 <= v <= 1:
+            raise ValueError('Servo value must be between -1 and 1, or None')
+        self._value = float(v)
+        duty = 100.0 * (self._min + (v + 1) / 2 * (self._max - self._min)) / self._frame
+        if self._pwm.running:
+            self._pwm.ChangeDutyCycle(duty)
+        else:
+            self._pwm.start(duty)
+    def min(self): self.value = -1
+    def mid(self): self.value = 0
+    def max(self): self.value = 1
+    def detach(self): self.value = None
+    def close(self): self.detach()
+
+class AngularServo(Servo):
+    def __init__(self, pin=None, initial_angle=0.0, min_angle=-90, max_angle=90, min_pulse_width=1/1000, max_pulse_width=2/1000, frame_width=20/1000, pin_factory=None):
+        self._low, self._high = float(min_angle), float(max_angle)
+        initial = None if initial_angle is None else self._to_value(initial_angle)
+        super().__init__(pin, initial, min_pulse_width, max_pulse_width, frame_width)
+    def _to_value(self, angle):
+        if not min(self._low, self._high) <= angle <= max(self._low, self._high):
+            raise ValueError('AngularServo angle must be between %s and %s, or None' % (self._low, self._high))
+        return (angle - self._low) / (self._high - self._low) * 2 - 1
+    @property
+    def angle(self):
+        return None if self.value is None else self._low + (self.value + 1) / 2 * (self._high - self._low)
+    @angle.setter
+    def angle(self, angle):
+        self.value = None if angle is None else self._to_value(angle)
+    @property
+    def min_angle(self): return self._low
+    @property
+    def max_angle(self): return self._high
+
+_NOTES = {'C': 0, 'D': 2, 'E': 4, 'F': 5, 'G': 7, 'A': 9, 'B': 11}
+def _tone_hz(tone):
+    if isinstance(tone, str):
+        name = tone.strip()
+        if len(name) < 2 or name[0].upper() not in _NOTES:
+            raise ValueError('Unknown note %r (use names such as A4 or C#5)' % (tone,))
+        rest = name[1:]
+        shift = 1 if rest[0] == '#' else -1 if rest[0] == 'b' else 0
+        octave = int(rest[1:] if shift else rest)
+        midi = 12 * (octave + 1) + _NOTES[name[0].upper()] + shift
+        return 440.0 * 2 ** ((midi - 69) / 12)
+    if isinstance(tone, int) and 0 <= tone < 128:
+        return 440.0 * 2 ** ((tone - 69) / 12)  # gpiozero treats small integers as MIDI note numbers
+    return float(tone)
+
+class TonalBuzzer:
+    """Passive buzzer driven by a 50 % square wave at the note's frequency."""
+    def __init__(self, pin=None, initial_value=None, mid_tone='A4', octaves=1, pin_factory=None):
+        self.pin = _bcm(pin)
+        mid = _tone_hz(mid_tone)
+        self._low, self._high = mid / 2 ** octaves, mid * 2 ** octaves
+        sim = _s()
+        sim.numbering = sim.numbering or 'BCM'
+        sim.setup_out(self.pin, 0)
+        self._pwm = _PWM(None, mid, bcm=self.pin)
+        if initial_value is not None:
+            self.play(initial_value)
+    def play(self, tone):
+        if tone is None:
+            return self.stop()
+        frequency = _tone_hz(tone)
+        if not self._low - 1e-6 <= frequency <= self._high + 1e-6:
+            raise ValueError('Tone %.1f Hz is outside this buzzer\'s range %.1f-%.1f Hz (raise octaves to widen it)' % (frequency, self._low, self._high))
+        self._pwm.freq = frequency
+        if self._pwm.running:
+            self._pwm._apply()
+        else:
+            self._pwm.start(50)
+    def stop(self):
+        if self._pwm.running:
+            self._pwm.stop()
+    @property
+    def is_active(self): return self._pwm.running
+    def close(self): self.stop()
+
+for _cls in (Servo, TonalBuzzer):
+    _cls.__enter__ = _enter; _cls.__exit__ = _exit
+
 PWMLED.__enter__ = _enter; PWMLED.__exit__ = _exit
 Button.__enter__ = _enter; Button.__exit__ = _exit
 
 _gz = types.ModuleType('gpiozero')
 _gz.LED = LED; _gz.Buzzer = Buzzer; _gz.PWMLED = PWMLED; _gz.Button = Button
+_gz.Servo = Servo; _gz.AngularServo = AngularServo; _gz.TonalBuzzer = TonalBuzzer
 
 class _Out:
     def write(self, text):

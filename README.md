@@ -21,8 +21,8 @@ before you review them. Designed for students, educators and makers.
   (`analogRead`) and UART output. Press a wired push button or turn a
   potentiometer while the firmware runs.
 - **Raspberry Pi Python simulation:** scripts run in the browser ([Pyodide](https://pyodide.org))
-  against a simulated `RPi.GPIO` and `gpiozero` (LED, PWMLED, Buzzer, Button) on a
-  virtual clock, so `time.sleep(1)` costs no real time and runs are deterministic.
+  against a simulated `RPi.GPIO` and `gpiozero` (LED, PWMLED, Buzzer, Button,
+  Servo, AngularServo, TonalBuzzer) on a virtual clock, so `time.sleep(1)` costs no real time and runs are deterministic.
   Pin activity feeds the same analyzer, plotter and circuit view; hold a button in
   the circuit and callbacks fire. Errors show a Python traceback. This is not a
   Raspberry Pi: no Linux, threads, I2C/SPI or other libraries' hardware access, and
@@ -33,24 +33,31 @@ before you review them. Designed for students, educators and makers.
 - **Serial plotter:** numbers printed over UART (`raw=512 duty=127`, `temp:23.5`,
   or bare values, as in the Arduino Serial Plotter) become live series against
   emulated time, with a crosshair readout, table view and CSV export.
-- **Live circuit:** while firmware runs, a connected LED lights by the measured
-  share of time its pin is on, so a PWM dimmer visibly dims.
-- **Circuit and wiring check:** parts (LED, resistor, button, potentiometer) joined
-  by named nets, with a keyboard-accessible inspector. The wiring check compares
+- **Live circuit:** while a program runs, a connected LED lights by the measured
+  share of time its pin is on, a servo's horn turns to the angle its pulse width
+  commands (544-2400 µs for 0-180°, on a 20 ms frame), and a passive buzzer shows
+  its pitch and can play it. Wires are coloured by role and the view fits the
+  circuit.
+- **Circuit and wiring check:** parts (LED, resistor, button, potentiometer, servo,
+  passive buzzer) joined by named nets, with a keyboard-accessible inspector. The wiring check compares
   the pins the sketch uses with the connections and flags unconnected pins, LEDs
-  without resistors, floating inputs, `analogWrite` on non-PWM pins and more.
+  without resistors, floating inputs, unpowered servos, `analogWrite` on non-PWM
+  pins and more.
 - **Optional assistant:** explains, debugs and drafts edits, compiles and
   wiring-checks its own draft, and hands over one proposal with a line diff and
   its verification results. Nothing changes until you apply it. Works with Gemini,
   Groq, OpenAI, Anthropic and OpenAI-compatible local servers.
 - **Portable experiments:** export and re-import source, board, core version,
   connections, notes and recordings as one JSON bundle; compare saved runs.
-- **Starter experiments:** Blink, button input and potentiometer dimmer templates,
+- **Starter experiments:** blink, button input, analog dimmer, servo control and
+  buzzer melody templates,
   plus downloadable [Arduino and Raspberry Pi sources](examples/README.md).
 
 **Current limits:** the Uno (AVR8js) and Raspberry Pi Python (GPIO simulation) are
 the only executed targets, and neither models I2C/SPI peripherals or external
-devices beyond the button and potentiometer inputs. Nano and Mega compile only.
+devices beyond the parts above (buttons and potentiometers as inputs; LED, servo
+and buzzer behaviour read from pin timing, with no motor load, current or
+acoustic model). Nano and Mega compile only.
 ESP32/Pico execution, flashing and physical serial capture are not implemented. The circuit is a logical connection view, not
 physical placement or an analog solver: a potentiometer supplies a voltage to the
 ADC, and LED glow reflects pin duty cycle, but current and forward voltage are not simulated. A successful build or
@@ -83,6 +90,7 @@ put `arduino-cli` on the backend process's `PATH`, then run:
 ```bash
 arduino-cli core update-index
 arduino-cli core install arduino:avr@1.8.8
+arduino-cli lib install "Servo@1.3.0"   # needed by the servo template
 ```
 
 The Studio Build button records the current project revision and compiler result. Missing tools or board cores
@@ -93,8 +101,9 @@ toolchain. Install any declared libraries at their specified versions, for examp
 
 ## Working with an experiment
 
-1. Open Studio and choose Blink, Button input, Analog dimmer, Empty project, or
-   import an `.ino`, `.py` or ProjectCraft JSON bundle. No AI setup is needed.
+1. Open Studio and choose a starting point (blink, button, dimmer on Arduino,
+   servo, buzzer or empty), or import an `.ino`, `.py` or ProjectCraft JSON
+   bundle. No AI setup is needed.
 2. Edit and select the board. Changes save as revisions; a conflicting session is
    reported instead of overwriting its work. Unsaved drafts can be exported.
 3. Build (or Check syntax for Python). Click a diagnostic to reach its file and line. Editing after a build

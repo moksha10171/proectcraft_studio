@@ -1,5 +1,5 @@
 import type { Circuit, Net } from '../project/types'
-export const partPorts = { led: ['A', 'K'], resistor: ['1', '2'], button: ['1', '2'], potentiometer: ['1', 'W', '2'] }
+export const partPorts = { led: ['A', 'K'], resistor: ['1', '2'], button: ['1', '2'], potentiometer: ['1', 'W', '2'], servo: ['SIG', 'VCC', 'GND'], buzzer: ['+', '-'] }
 
 /** Merge nets on connection; a terminal always belongs to a single net. */
 export function connect(circuit: Circuit, from: string, to: string): Circuit {
@@ -66,13 +66,8 @@ export function analogInputs(circuit: Circuit, positions: Record<string, number>
 
 export interface LedDrive { pin: string; activeLow: boolean; resistor: boolean }
 
-/**
- * Which board pin switches each LED, from connectivity alone. An LED is driven when one leg reaches a
- * digital pin (directly or through one resistor) and the other leg reaches the matching rail: GND on the
- * cathode for an active-high pin, or 5V/3V3 on the anode for an active-low pin. LEDs without a
- * complete path are left out. Nothing here models current or forward voltage.
- */
-export function ledDrives(circuit: Circuit): Record<string, LedDrive> {
+/** Connectivity lookups shared by the part models. */
+function connectivity(circuit: Circuit) {
   const netOf = new Map<string, Net>()
   for (const net of circuit.nets) for (const terminal of net.terminals) netOf.set(terminal, net)
   const resistors = new Set(circuit.parts.filter(p => p.kind === 'resistor').map(p => p.id))
@@ -87,14 +82,54 @@ export function ledDrives(circuit: Circuit): Record<string, LedDrive> {
     })
     return [...near, ...far]
   }
-  const pinOn = (terminal: string) => reach(terminal).find(r => /^board:(?:D|GPIO)\d+$/.test(r.terminal))
-  const railOn = (terminal: string, rails: string[]) => reach(terminal).find(r => rails.includes(r.terminal))
+  return {
+    reach,
+    pinOn: (terminal: string) => reach(terminal).find(r => digitalPin(r.terminal) !== null),
+    railOn: (terminal: string, rails: string[]) => reach(terminal).find(r => rails.includes(r.terminal)),
+  }
+}
+
+/**
+ * Which board pin switches each LED, from connectivity alone. An LED is driven when one leg reaches a
+ * digital pin (directly or through one resistor) and the other leg reaches the matching rail: GND on the
+ * cathode for an active-high pin, or 5V/3V3 on the anode for an active-low pin. LEDs without a
+ * complete path are left out. Nothing here models current or forward voltage.
+ */
+export function ledDrives(circuit: Circuit): Record<string, LedDrive> {
+  const { pinOn, railOn } = connectivity(circuit)
   const drives: Record<string, LedDrive> = {}
   for (const led of circuit.parts.filter(p => p.kind === 'led')) {
     const anodePin = pinOn(`${led.id}:A`), cathodeGround = railOn(`${led.id}:K`, ['board:GND'])
     if (anodePin && cathodeGround) { drives[led.id] = { pin: anodePin.terminal.slice(6), activeLow: false, resistor: anodePin.resistor || cathodeGround.resistor }; continue }
     const cathodePin = pinOn(`${led.id}:K`), anodeSupply = railOn(`${led.id}:A`, ['board:5V', 'board:3V3'])
     if (cathodePin && anodeSupply) drives[led.id] = { pin: cathodePin.terminal.slice(6), activeLow: true, resistor: cathodePin.resistor || anodeSupply.resistor }
+  }
+  return drives
+}
+
+export interface SignalDrive { pin: string; powered: boolean }
+
+/**
+ * The pin that drives each servo or passive buzzer. A servo also needs 5 V on VCC and GND on GND before it
+ * can move; a buzzer needs its other leg on GND. Parts without a driving pin are left out.
+ */
+export function signalDrives(circuit: Circuit): Record<string, SignalDrive> {
+  const { pinOn, railOn } = connectivity(circuit)
+  const drives: Record<string, SignalDrive> = {}
+  for (const part of circuit.parts) {
+    if (part.kind === 'servo') {
+      const signal = pinOn(`${part.id}:SIG`)
+      if (!signal) continue
+      /** Power must be wired directly, not through a resistor. */
+      const direct = (port: string, rail: string) => railOn(`${part.id}:${port}`, [rail])?.resistor === false
+      const powered = direct('VCC', 'board:5V') && direct('GND', 'board:GND')
+      drives[part.id] = { pin: signal.terminal.slice(6), powered }
+    } else if (part.kind === 'buzzer') {
+      for (const [live, other] of [['+', '-'], ['-', '+']]) {
+        const signal = pinOn(`${part.id}:${live}`)
+        if (signal && railOn(`${part.id}:${other}`, ['board:GND'])) { drives[part.id] = { pin: signal.terminal.slice(6), powered: true }; break }
+      }
+    }
   }
   return drives
 }

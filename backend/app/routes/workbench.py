@@ -20,7 +20,7 @@ router = APIRouter(prefix='/workbench', tags=['workbench'])
 class NewProject(Contract):
     name: str = Field(min_length=1, max_length=100)
     boardId: Literal['uno', 'nano', 'mega', 'pi4'] = 'uno'
-    template: Literal['blink', 'button', 'dimmer', 'empty'] = 'blink'
+    template: Literal['blink', 'button', 'dimmer', 'servo', 'buzzer', 'empty'] = 'blink'
 
 
 class RevisionBody(Contract):
@@ -90,6 +90,72 @@ async def boards():
     return {'boards': [{'id': key, **value} for key, value in BOARDS.items()], 'toolchain': await toolchain_info()}
 
 
+SERVO_SKETCH = """// Servo control: the potentiometer on A0 sets the angle of a servo on D9.
+#include <Servo.h>
+
+const int POT_PIN = A0;
+const int SERVO_PIN = 9;
+Servo arm;
+
+void setup() {
+  arm.attach(SERVO_PIN);  // Pulses repeat every 20 ms; 544-2400 us mean 0-180 degrees.
+  Serial.begin(9600);
+}
+
+void loop() {
+  int angle = map(analogRead(POT_PIN), 0, 1023, 0, 180);
+  arm.write(angle);
+  Serial.print("angle=");
+  Serial.println(angle);
+  delay(100);
+}
+"""
+BUZZER_SKETCH = """// Melody on a passive buzzer: tone() makes a square wave at the note's frequency on D8.
+const int BUZZER_PIN = 8;
+const int NOTES[] = {262, 330, 392, 523};  // C4, E4, G4, C5 in hertz
+
+void setup() {
+  Serial.begin(9600);
+}
+
+void loop() {
+  for (int i = 0; i < 4; i++) {
+    tone(BUZZER_PIN, NOTES[i], 300);
+    Serial.print("tone=");
+    Serial.println(NOTES[i]);
+    delay(400);
+  }
+  delay(600);
+}
+"""
+PI_SERVO = """from time import sleep
+from gpiozero import AngularServo
+
+# Servo signal on GPIO18; power the servo from 5V and share ground.
+servo = AngularServo(18, min_angle=0, max_angle=180,
+                     min_pulse_width=0.000544, max_pulse_width=0.0024)
+
+while True:
+    for angle in (0, 90, 180, 90):
+        servo.angle = angle
+        print("angle=", angle)
+        sleep(1)
+"""
+PI_BUZZER = """from time import sleep
+from gpiozero import TonalBuzzer
+
+# Passive buzzer between GPIO18 and GND.
+buzzer = TonalBuzzer(18)
+
+while True:
+    for note in ("A4", "C5", "E5", "A5"):
+        buzzer.play(note)
+        print("note=", note)
+        sleep(0.4)
+        buzzer.stop()
+        sleep(0.1)
+    sleep(0.5)
+"""
 DIMMER_SKETCH = '''// Analog dimmer: a potentiometer on A0 sets the brightness of an LED on D9.
 // D9 is a PWM pin, so analogWrite() switches it on and off hundreds of times per second.
 const int POT_PIN = A0;
@@ -135,6 +201,21 @@ pause()
 """
 
 
+SERVO_PART = {'id': 'servo1', 'kind': 'servo', 'label': 'Servo', 'value': 'SG90', 'x': 480, 'y': 260}
+BUZZER_PART = {'id': 'buzzer1', 'kind': 'buzzer', 'label': 'Passive buzzer', 'x': 480, 'y': 180}
+
+
+def servo_nets(signal: str, *, ground: list[str] | None = None, supply: list[str] | None = None) -> list[dict]:
+    return [{'id': 'supply', 'label': '5V', 'terminals': ['board:5V', 'servo1:VCC', *(supply or [])]},
+            {'id': 'ground', 'label': 'Ground', 'terminals': ['board:GND', 'servo1:GND', *(ground or [])]},
+            {'id': 'signal', 'label': f'{signal} / servo signal', 'terminals': [f'board:{signal}', 'servo1:SIG']}]
+
+
+def buzzer_nets(signal: str) -> list[dict]:
+    return [{'id': 'signal', 'label': f'{signal} / buzzer', 'terminals': [f'board:{signal}', 'buzzer1:+']},
+            {'id': 'ground', 'label': 'Ground', 'terminals': ['board:GND', 'buzzer1:-']}]
+
+
 def pi_template(body: NewProject):
     led_parts = [{'id': 'r1', 'kind': 'resistor', 'label': 'Resistor', 'value': '330 Ω', 'x': 470, 'y': 230},
                  {'id': 'led1', 'kind': 'led', 'label': 'LED', 'x': 470, 'y': 350}]
@@ -150,6 +231,14 @@ def pi_template(body: NewProject):
                 {'id': 'ground', 'label': 'Ground', 'terminals': ['board:GND', 'button1:2', 'led1:K']}]
         notes = ('Hold the button in the circuit view while the script runs: GPIO2 is pulled to ground and the gpiozero callback lights the LED on GPIO17. '
                  'Compare the two pins in Signals. The simulation models the pull-up and callbacks, not contact bounce.')
+    if body.template == 'servo':
+        code, parts, nets = PI_SERVO, [SERVO_PART], servo_nets('GPIO18')
+        notes = ('Run the script and watch the servo horn: the angle is derived from the pulse width on GPIO18, using 544-2400 us for 0-180 degrees. '
+                 'Measure the pulse in Signals. The simulation does not model motor speed, load or current; a real servo needs its own supply for heavy loads.')
+    if body.template == 'buzzer':
+        code, parts, nets = PI_BUZZER, [BUZZER_PART], buzzer_nets('GPIO18')
+        notes = ('Run the script and turn on the buzzer sound in the circuit view. The pitch comes from the measured frequency on GPIO18. '
+                 'This models a passive buzzer; an active buzzer would sound on a steady HIGH.')
     if body.template == 'empty':
         return ProjectContent(name=body.name, boardId=body.boardId, files=[{'name': 'main.py', 'content': ''}], notes=notes)
     return ProjectContent(name=body.name, boardId=body.boardId, files=[{'name': 'main.py', 'content': code}],
@@ -176,13 +265,28 @@ def template(body: NewProject):
                             {'id': 'wiper', 'label': 'A0 / wiper', 'terminals': ['board:A0', 'pot1:W']},
                             {'id': 'pwm', 'label': 'D9 / PWM', 'terminals': ['board:D9', 'r1:1']},
                             {'id': 'led', 'label': 'LED anode', 'terminals': ['r1:2', 'led1:A']}]}
+    dependencies = []
+    if body.template == 'servo':
+        code = SERVO_SKETCH
+        dependencies = [{'name': 'Servo', 'version': '1.3.0'}]
+        circuit = {'parts': [{'id': 'pot1', 'kind': 'potentiometer', 'label': 'Potentiometer', 'value': '10 kΩ', 'x': 480, 'y': 110}, SERVO_PART],
+                   'nets': [*servo_nets('D9', ground=['pot1:1'], supply=['pot1:2']), {'id': 'wiper', 'label': 'A0 / wiper', 'terminals': ['board:A0', 'pot1:W']}]}
+    if body.template == 'buzzer':
+        code = BUZZER_SKETCH
+        circuit = {'parts': [BUZZER_PART], 'nets': buzzer_nets('D8')}
     if body.template == 'empty':
         code = 'void setup() {\n}\n\nvoid loop() {\n}\n'
     notes = 'Predict what happens on D13, change the delay, then compare GPIO and serial events. Built-in LED is on the board; it needs no external wire.'
     if body.template == 'dimmer':
         notes = ('Turn the potentiometer slider while the sketch runs. Predict the analogRead value at 0 %, 50 % and 100 %, then check the Serial tab. '
                  'In Signals, measure the D9 PWM frequency and duty cycle and compare the duty with the slider position. Emulated analog input is an ideal voltage divider; no loading or noise is modelled.')
-    return ProjectContent(name=body.name, boardId=body.boardId, files=[{'name': 'sketch.ino', 'content': code}], circuit=circuit, notes=notes)
+    if body.template == 'servo':
+        notes = ('Needs the Servo library: arduino-cli lib install "Servo@1.3.0". Turn the potentiometer and watch the horn; in Signals, check that D9 pulses repeat every 20 ms '
+                 'and that the high time grows with the angle. Motor speed, load and current are not modelled; a real servo needs its own supply for heavy loads.')
+    if body.template == 'buzzer':
+        notes = ('Run the sketch and turn on the buzzer sound in the circuit view. Predict the frequency of each note, then measure D8 in Signals. '
+                 'This models a passive buzzer driven by tone(); loudness and the sound of a real transducer are not modelled.')
+    return ProjectContent(name=body.name, boardId=body.boardId, files=[{'name': 'sketch.ino', 'content': code}], circuit=circuit, notes=notes, dependencies=dependencies)
 
 
 @router.get('/projects')

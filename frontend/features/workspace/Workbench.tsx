@@ -13,6 +13,7 @@ import { WiringCheck } from '../circuit/WiringCheck'
 import { analogInputs, buttonInputs } from '../circuit/graph'
 import { Plotter } from '../execution/Plotter'
 import { Signals } from '../execution/Signals'
+import { trackTiming, type Timing } from '../execution/pulses'
 import { CompareRuns } from '../execution/CompareRuns'
 import { Assistant } from '../assistant/Assistant'
 import './workbench.css'
@@ -48,7 +49,7 @@ export default function Workbench() {
   const [wiring, setWiring] = useState<WiringReport | null>(null), [wiringError, setWiringError] = useState('')
   const [dialog, setDialog] = useState(false), [name, setName] = useState('Untitled experiment'), [target, setTarget] = useState<ProjectContent['boardId']>('uno'), [newTemplate, setNewTemplate] = useState('blink')
   const [newFile, setNewFile] = useState(''), [fileActions, setFileActions] = useState(false)
-  const [running, setRunning] = useState(false), [events, setEvents] = useState<TraceEvent[]>([]), [timeUs, setTimeUs] = useState(0), [states, setStates] = useState<Record<string, number>>({}), [levels, setLevels] = useState<Record<string, number>>({}), [dropped, setDropped] = useState(0), [notice, setNotice] = useState('')
+  const [running, setRunning] = useState(false), [events, setEvents] = useState<TraceEvent[]>([]), [timeUs, setTimeUs] = useState(0), [states, setStates] = useState<Record<string, number>>({}), [levels, setLevels] = useState<Record<string, number>>({}), [dropped, setDropped] = useState(0), [notice, setNotice] = useState(''), [timing, setTiming] = useState<Timing>({}), timingRef = useRef<Timing>({})
   const worker = useRef<Worker | null>(null), trace = useRef<TraceEvent[]>([]), clock = useRef(0), lost = useRef(0), executing = useRef<{ projectId: string; buildId: string } | null>(null)
   const pressed = useRef(new Set<string>())
   const [pots, setPots] = useState<Record<string, number>>({}), potsRef = useRef<Record<string, number>>({})
@@ -176,7 +177,7 @@ export default function Workbench() {
     await stop()
     if (!activeBuild || !run || !project || !draft || !simulated || (draft.boardId === 'uno' && !run.artifact)) return
     setError(''); trace.current = []; clock.current = 0; lost.current = 0; pressed.current.clear()
-    setEvents([]); setDropped(0); setTimeUs(0); setStates({}); setLevels({}); setResults('signals')
+    setEvents([]); setDropped(0); setTimeUs(0); setStates({}); setLevels({}); timingRef.current = {}; setTiming({}); setResults('signals')
     const instance = new Worker(new URL('../execution/sim.worker.ts', import.meta.url), { type: 'module' })
     worker.current = instance; executing.current = { projectId: project.id, buildId: run.id }; setRunning(true)
     instance.onmessage = ({ data }) => {
@@ -187,7 +188,7 @@ export default function Workbench() {
         if (data.notice) setNotice(data.notice)
         const capacity = Math.max(0, 10_000 - trace.current.length)
         trace.current.push(...data.events.slice(0, capacity)); lost.current = Math.max(lost.current, data.dropped || 0) + Math.max(0, data.events.length - capacity)
-        clock.current = data.timeUs; setTimeUs(data.timeUs); setStates(data.states); setLevels(previous => smoothLevels(previous, data.levels || {})); setDropped(lost.current); setEvents([...trace.current])
+        clock.current = data.timeUs; setTimeUs(data.timeUs); setStates(data.states); setLevels(previous => smoothLevels(previous, data.levels || {})); const nextTiming = trackTiming(timingRef.current, data.events); if (nextTiming !== timingRef.current) { timingRef.current = nextTiming; setTiming(nextTiming) } setDropped(lost.current); setEvents([...trace.current])
       }
     }
     instance.onerror = () => { setError('The emulator worker stopped unexpectedly'); void stop() }
@@ -310,7 +311,7 @@ export default function Workbench() {
               <div className="monaco-wrap"><Editor height="100%" path={`${project?.id}/${currentFile?.name}`} value={currentFile?.content || ''} language={currentFile?.name.endsWith('.py') ? 'python' : currentFile?.name.endsWith('.md') ? 'markdown' : 'cpp'} theme={resolvedTheme === 'light' ? 'vs' : 'vs-dark'} onChange={value => currentFile && change({ ...draft, files: draft.files.map(f => f.name === currentFile.name ? { ...f, content: value || '' } : f) })} onMount={(instance, monaco) => { editorRef.current = instance; monacoRef.current = monaco }} options={{ fontSize: 13, lineHeight: 23, minimap: { enabled: false }, padding: { top: 18 }, scrollBeyondLastLine: false, automaticLayout: true, wordWrap: 'on', fontFamily: 'ui-monospace, SFMono-Regular, Consolas, monospace' }} /></div>
               <div className="editor-footer"><span>{currentFile?.content.split('\n').length || 0} lines</span><span>UTF-8</span><button onClick={() => void persist().catch(e => setError(e.message))}><Save size={12} />{saveState}</button></div>
             </section>
-            <section className="circuit-surface" aria-label="Circuit"><div className="surface-title"><span><CircuitBoard size={15} />Circuit</span><span className={running ? 'execution-label' : 'muted'}>{running ? '● EMULATED' : 'TERMINAL VIEW'}</span></div>{board && <CircuitCanvas circuit={draft.circuit} board={board} states={states} levels={levels} running={running} onButton={button} positions={pots} onPot={pot} onChange={circuit => change({ ...draft, circuit })} />}</section>
+            <section className="circuit-surface" aria-label="Circuit"><div className="surface-title"><span><CircuitBoard size={15} />Circuit</span><span className={running ? 'execution-label' : 'muted'}>{running ? '● EMULATED' : 'TERMINAL VIEW'}</span></div>{board && <CircuitCanvas circuit={draft.circuit} board={board} states={states} levels={levels} timing={timing} timeUs={timeUs} running={running} onButton={button} positions={pots} onPot={pot} onChange={circuit => change({ ...draft, circuit })} />}</section>
           </div>
           <section className="results-panel" aria-label="Experiment results"><nav aria-label="Result views">{['problems', 'output', 'serial', 'plotter', 'signals', 'runs', 'compare', 'wiring', 'notes'].map(tab => <button aria-current={results === tab} onClick={() => setResults(tab)} key={tab}>{tab === 'output' ? 'Build output' : tab === 'runs' ? 'Run history' : tab === 'wiring' ? 'Wiring check' : tab}{tab === 'problems' && !!run?.diagnostics.length && <span className="count">{run.diagnostics.length}</span>}{tab === 'wiring' && !!wiring?.findings.filter(f => f.severity !== 'info').length && <span className="count">{wiring.findings.filter(f => f.severity !== 'info').length}</span>}</button>)}<span className={`run-status ${stale ? 'stale' : run?.valid ? 'passed' : ''}`}>{stale ? 'Source changed · rebuild required' : run ? `${run.status} · ${run.engine}` : 'No checks run yet'}</span></nav>
             <div className="result-content">
@@ -332,7 +333,7 @@ export default function Workbench() {
     </div>
     <input type="file" ref={importInput} className="sr-only" aria-label="Import experiment file" accept=".json,.ino,.py" onChange={e => { const file = e.target.files?.[0]; if (file) void importFile(file); e.target.value = '' }} />
     {dialog && <div className="workbench-overlay"><dialog ref={dialogRef} className="new-project-dialog" aria-labelledby="new-project-title" onCancel={e => { if (!project) e.preventDefault(); else setDialog(false) }}><header><span className="welcome-mark"><CircuitBoard size={25} /></span>{project && <button aria-label="Close new project" onClick={() => setDialog(false)}><X size={20} /></button>}</header><span className="eyebrow">YOUR NEXT EXPERIMENT</span><h1 id="new-project-title">Start with a little curiosity.</h1><p>A local workspace for code, connections and real results.<br />No account. No paid compiler. AI optional.</p>
-      <form onSubmit={create}><label>Project name<input autoFocus value={name} onChange={e => setName(e.target.value)} required maxLength={100} /></label><label>Target board<select value={target} onChange={e => setTarget(e.target.value as ProjectContent['boardId'])}>{boards.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label><div className="template-cards" role="group" aria-label="Starting point">{[{ id: 'blink', title: 'Blink & observe', text: 'Timing, GPIO and serial' }, { id: 'button', title: 'Button input', text: 'Read a digital input' }, { id: 'dimmer', title: 'Analog dimmer', text: 'Potentiometer → PWM LED' }, { id: 'empty', title: 'Empty project', text: 'Make something yours' }].filter(t => target !== 'pi4' || t.id !== 'dimmer').map(t => <button type="button" aria-pressed={newTemplate === t.id} key={t.id} onClick={() => setNewTemplate(t.id)}><Cpu size={18} /><strong>{t.title}</strong><span>{t.text}</span></button>)}</div><button className="primary create-project">Create experiment<ArrowRight size={16} /></button></form><button className="import-link" onClick={() => importInput.current?.click()}><FolderOpen size={15} />Already have a project? Import .ino, .py or a bundle</button>
+      <form onSubmit={create}><label>Project name<input autoFocus value={name} onChange={e => setName(e.target.value)} required maxLength={100} /></label><label>Target board<select value={target} onChange={e => setTarget(e.target.value as ProjectContent['boardId'])}>{boards.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label><div className="template-cards" role="group" aria-label="Starting point">{[{ id: 'blink', title: 'Blink & observe', text: 'Timing, GPIO and serial' }, { id: 'button', title: 'Button input', text: 'Read a digital input' }, { id: 'dimmer', title: 'Analog dimmer', text: 'Potentiometer → PWM LED' }, { id: 'servo', title: 'Servo control', text: 'Pulse width → angle' }, { id: 'buzzer', title: 'Buzzer melody', text: 'Frequencies you can hear' }, { id: 'empty', title: 'Empty project', text: 'Make something yours' }].filter(t => target !== 'pi4' || t.id !== 'dimmer').map(t => <button type="button" aria-pressed={newTemplate === t.id} key={t.id} onClick={() => setNewTemplate(t.id)}><Cpu size={18} /><strong>{t.title}</strong><span>{t.text}</span></button>)}</div><button className="primary create-project">Create experiment<ArrowRight size={16} /></button></form><button className="import-link" onClick={() => importInput.current?.click()}><FolderOpen size={15} />Already have a project? Import .ino, .py or a bundle</button>
     </dialog></div>}
   </div>
 }

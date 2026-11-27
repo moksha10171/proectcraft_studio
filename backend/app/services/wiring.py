@@ -160,6 +160,25 @@ def analyze_sketch(files: list[dict], board_id: str) -> tuple[dict, list[dict], 
                 entry['roles'].add('pwm')
             elif call == 'analogRead':
                 entry['roles'].add('analog_read')
+    # Libraries drive pins without pinMode(); recognise the Servo library's attach(pin).
+    if any(re.search(r'^[ \t]*#[ \t]*include[ \t]*[<"]Servo\.h[>"]', f['content'], re.MULTILINE) for f in files):
+        for name, text in code:
+            for match in re.finditer(r'\b\w+(?:\s*\[[^\]]*\])?\s*\.\s*attach\s*\(', text):
+                args = split_arguments(text, match.end() - 1)
+                if not args:
+                    continue
+                line = line_of(text, match.start())
+                number = resolver.number(args[0])
+                if number is None:
+                    unresolved.append({'file': name, 'line': line, 'call': 'attach', 'expression': args[0][:60]})
+                    continue
+                terminal = resolver.terminal(number)
+                if terminal is None or terminal not in BOARDS[board_id]['pins']:
+                    invalid.append({'file': name, 'line': line, 'call': 'attach', 'pin': number})
+                    continue
+                entry = usage.setdefault(terminal, {'terminal': f'board:{terminal}', 'pin': number, 'roles': set(), 'modes': set(), 'calls': []})
+                entry['calls'].append({'file': name, 'line': line, 'call': 'attach'})
+                entry['roles'].add('writes')
     return usage, unresolved, invalid
 
 
@@ -237,7 +256,7 @@ def check_wiring(content: ProjectContent) -> dict:
         for terminal in sorted(graph.net_of):
             if is_gpio(terminal) and terminal not in used_terminals:
                 pin = terminal[6:]
-                findings.append(finding('unused-connection', 'info', f'{terminal} is connected to {", ".join(sorted(t for t in graph.net_of[terminal] if t != terminal))}, but no pinMode/digital/analog call in the sketch references {pin}. Pins managed by libraries such as Servo or LiquidCrystal are not detected.', terminals=[terminal]))
+                findings.append(finding('unused-connection', 'info', f'{terminal} is connected to {", ".join(sorted(t for t in graph.net_of[terminal] if t != terminal))}, but no pinMode/digital/analog call in the sketch references {pin}. Apart from Servo attach(), pins managed inside libraries (LiquidCrystal, for example) are not detected.', terminals=[terminal]))
         for terminal, entry in usage.items():
             node = entry['terminal']
             if not graph.connected(node):
@@ -263,6 +282,18 @@ def check_wiring(content: ProjectContent) -> dict:
                 ends = [{t[6:] for t in graph.reach(f'{part.id}:{end}', False) if t in ('board:5V', 'board:3V3', 'board:GND')} for end in ('1', '2')]
                 if not all(ends) or ends[0] == ends[1] or any(len(e) > 1 for e in ends):
                     findings.append(finding('pot-unpowered', 'warning', f'{part.label} ({part.id}) feeds {wiper_pins[0][6:]} but its two ends are not tied to different supply rails (end 1: {", ".join(sorted(ends[0])) or "nothing"}, end 2: {", ".join(sorted(ends[1])) or "nothing"}). Connect one end to 5V and the other to GND so the wiper sweeps 0-5 V.', terminals=[f'{part.id}:1', f'{part.id}:W', f'{part.id}:2', wiper_pins[0]]))
+            elif part.kind == 'servo':
+                signal = sorted(t for t in graph.reach(f'{part.id}:SIG', True) if is_gpio(t))
+                missing = [name for name, port, rail in (('VCC to 5V', 'VCC', 'board:5V'), ('GND to GND', 'GND', 'board:GND')) if rail not in graph.reach(f'{part.id}:{port}', False)]
+                if signal and missing:
+                    findings.append(finding('servo-unpowered', 'warning', f'{part.label} ({part.id}) receives a signal on {signal[0][6:]} but is not powered: connect {" and ".join(missing)}. A real servo can draw hundreds of milliamps, so power it from a separate 5 V supply that shares GND when it moves a load.', terminals=[f'{part.id}:SIG', f'{part.id}:VCC', f'{part.id}:GND', signal[0]]))
+            elif part.kind == 'buzzer':
+                legs = [f'{part.id}:+', f'{part.id}:-']
+                pins = [sorted(t for t in graph.reach(leg, True) if is_gpio(t)) for leg in legs]
+                grounded = ['board:GND' in graph.reach(leg, True) for leg in legs]
+                driven = [i for i in (0, 1) if pins[i]]
+                if driven and not any(grounded[1 - i] for i in driven):
+                    findings.append(finding('buzzer-open', 'warning', f'{part.label} ({part.id}) has one leg on {pins[driven[0]][0][6:]} but the other is not connected to GND, so it cannot sound.', terminals=[*legs, pins[driven[0]][0]]))
             elif part.kind == 'button':
                 for side, other in ((f'{part.id}:1', f'{part.id}:2'), (f'{part.id}:2', f'{part.id}:1')):
                     pins = sorted(t for t in graph.reach(side, False) if is_gpio(t))

@@ -1,4 +1,5 @@
 """Wiring check: static sketch-vs-circuit analysis. No compiler or model involved."""
+import pytest
 from app.domain.project import ProjectContent
 from app.services.wiring import check_wiring, describe, strip_noise, split_arguments
 
@@ -142,3 +143,42 @@ def test_dimmer_template_is_clean_and_uses_named_constants():
     result = check_wiring(template(NewProject(name='dimmer', template='dimmer')))
     assert result['findings'] == []
     assert {u['terminal']: u['roles'] for u in result['pinUsage']} == {'board:A0': ['analog_read'], 'board:D9': ['output', 'pwm']}
+
+
+SERVO = {'id': 'servo1', 'kind': 'servo', 'label': 'Servo'}
+BUZZER = {'id': 'buzzer1', 'kind': 'buzzer', 'label': 'Buzzer'}
+SERVO_CODE = '#include <Servo.h>\nServo arm;\nconst int PIN = 9;\nvoid setup(){ arm.attach(PIN); }\nvoid loop(){}\n'
+
+
+def test_servo_attach_counts_as_pin_use_and_power_is_checked():
+    powered = [net('v', 'board:5V', 'servo1:VCC'), net('g', 'board:GND', 'servo1:GND'), net('s', 'board:D9', 'servo1:SIG')]
+    clean = check_wiring(project(SERVO_CODE, [SERVO], powered))
+    assert clean['findings'] == []
+    assert [(u['terminal'], u['calls'][0]['call'], u['calls'][0]['line']) for u in clean['pinUsage']] == [('board:D9', 'attach', 4)]
+    unpowered = check_wiring(project(SERVO_CODE, [SERVO], [net('s', 'board:D9', 'servo1:SIG'), net('g', 'board:GND', 'servo1:GND')]))
+    assert codes(unpowered) == ['servo-unpowered'] and 'VCC to 5V' in unpowered['findings'][0]['message']
+    unconnected = check_wiring(project(SERVO_CODE, [SERVO], powered[:2]))
+    assert 'unconnected-pin' in codes(unconnected)
+    # attach() on some other object, without the Servo library, is not treated as a pin.
+    other = check_wiring(project('Thing t;\nvoid setup(){ t.attach(9); }\nvoid loop(){}', [SERVO], powered))
+    assert other['pinUsage'] == []
+
+
+def test_buzzer_needs_a_ground_leg():
+    code = 'void setup(){}\nvoid loop(){ tone(8, 440); }'
+    ok = check_wiring(project(code, [BUZZER], [net('s', 'board:D8', 'buzzer1:+'), net('g', 'board:GND', 'buzzer1:-')]))
+    assert ok['findings'] == []
+    through_resistor = check_wiring(project(code, [BUZZER, RESISTOR], [net('s', 'board:D8', 'r1:1'), net('m', 'r1:2', 'buzzer1:+'), net('g', 'board:GND', 'buzzer1:-')]))
+    assert through_resistor['findings'] == []
+    open_leg = check_wiring(project(code, [BUZZER], [net('s', 'board:D8', 'buzzer1:+')]))
+    assert codes(open_leg) == ['buzzer-open']
+
+
+@pytest.mark.parametrize('name', ['servo', 'buzzer'])
+def test_new_templates_are_clean(client, name):
+    created = client.post('/api/workbench/projects', json={'name': name, 'template': name}).json()
+    result = client.get(f'/api/workbench/projects/{created["id"]}/wiring-check').json()
+    assert [f['code'] for f in result['findings']] == [], result['findings']
+    assert created['dependencies'] == ([{'name': 'Servo', 'version': '1.3.0', 'source': 'arduino-library'}] if name == 'servo' else [])
+    pi = client.post('/api/workbench/projects', json={'name': name, 'boardId': 'pi4', 'template': name}).json()
+    assert [p['kind'] for p in pi['circuit']['parts']] == [name] and ('AngularServo' if name == 'servo' else 'TonalBuzzer') in pi['files'][0]['content']

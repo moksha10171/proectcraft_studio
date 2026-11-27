@@ -34,4 +34,4 @@ with tarfile.open(fileobj=io.BytesIO(data)) as archive:
     (license_dir / 'SOURCE').write_text('Arduino CLI 1.5.1: https://github.com/arduino/arduino-cli/tree/v1.5.1\n')
 os.chmod('/usr/local/bin/arduino-cli', 0o755)
 PY
-RUN arduino-cli core update-index && arduino-cli core install arduino:avr@1.8.8
+RUN arduino-cli core update-index && arduino-cli core install arduino:avr@1.8.8 && arduino-cli lib install Servo@1.3.0

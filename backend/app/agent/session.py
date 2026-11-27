@@ -114,7 +114,7 @@ ELECTRICAL = {
             'or divider for 5 V signals. Use BCM numbering. I2C on GPIO2/GPIO3; SPI0 on GPIO7-11; hardware PWM on GPIO12, 13, 18, 19.'),
 }
 EMULATION = {
-    'uno': 'Runs in the AVR8js emulator: GPIO, timers (millis, delay, PWM), the ADC (analogRead) and UART output. No I2C or SPI devices, no external parts beyond injected button and potentiometer inputs.',
+    'uno': 'Runs in the AVR8js emulator: GPIO, timers (millis, delay, PWM), the ADC (analogRead) and UART output. No I2C or SPI devices. External inputs are the buttons and potentiometers; servo angle and buzzer pitch are derived from the pin\'s pulse timing (servo: 20 ms frame, 544-2400 us for 0-180 degrees).',
     'nano': 'Compiles only; not emulated.',
     'mega': 'Compiles only; not emulated.',
     'pi4': 'Python runs in the browser against a simulated RPi.GPIO and gpiozero (LED, PWMLED, Buzzer, Button) on a virtual clock: GPIO, software PWM, button inputs and print() output. No Linux, threads, I2C, SPI or other libraries\' hardware access; scripts stop at 30 simulated seconds.',
