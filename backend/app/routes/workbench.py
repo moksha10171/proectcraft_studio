@@ -86,8 +86,9 @@ class Bundle(Contract):
 
 
 @router.get('/boards')
-async def boards():
-    return {'boards': [{'id': key, **value} for key, value in BOARDS.items()], 'toolchain': await toolchain_info()}
+def boards():
+    # Static data: Studio waits for this to start, so it must not wait for the compiler.
+    return {'boards': [{'id': key, **value} for key, value in BOARDS.items()]}
 
 
 SERVO_SKETCH = """// Servo control: the potentiometer on A0 sets the angle of a servo on D9.

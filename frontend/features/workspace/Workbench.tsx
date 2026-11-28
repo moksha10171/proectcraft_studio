@@ -85,10 +85,10 @@ export default function Workbench() {
     try { await task } finally { stopTask.current = null }
   }, [refreshRecords])
 
-  const activate = useCallback(async (next: Project) => {
+  const activate = useCallback(async (next: Project, keepDialog = false) => {
     await stop()
     projectRef.current = next; draftRef.current = contentOf(next)
-    setProject(next); setDraft(contentOf(next)); setActiveFile(next.files[0].name); setRun(null); setEvents([]); setTimeUs(0); setStates({}); setLevels({}); potsRef.current = {}; setPots({}); setSaveState('Saved'); setError(''); setDialog(false); setAssistant(false); setRailOpen(false)
+    setProject(next); setDraft(contentOf(next)); setActiveFile(next.files[0].name); setRun(null); setEvents([]); setTimeUs(0); setStates({}); setLevels({}); potsRef.current = {}; setPots({}); setSaveState('Saved'); setError(''); if (!keepDialog) setDialog(false); setAssistant(false); setRailOpen(false)
     const cached = cache.get(`projectcraft:draft:${next.id}`)
     if (cached) {
       try {
@@ -106,11 +106,12 @@ export default function Workbench() {
     try {
       setLoading(true); setError('')
       const [catalog, list] = await Promise.all([request<{ boards: Board[] }>('/boards'), request<Project[]>('/projects')])
-      setBoards(catalog.boards); setProjects(list)
+      setBoards(catalog.boards); setProjects(current => [...list, ...current.filter(p => !list.some(item => item.id === p.id))])
       const last = cache.get('projectcraft:last-project')
       const next = list.find(p => p.id === last) || list[0]
-      if (next) await activate(next)
-      else setDialog(true)
+      // The user may have opened or created something while this was loading: never undo that.
+      if (!next) setDialog(true)
+      else if (!projectRef.current) await activate(next, true)
     } catch (e) { setError(e instanceof Error ? e.message : 'Local backend is unavailable') }
     finally { setLoading(false) }
   }, [activate])
