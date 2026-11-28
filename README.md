@@ -220,7 +220,10 @@ actual Uno/Nano/Mega examples; otherwise those integration tests skip. For brows
 checks, start both services against disposable workspace data, run
 `pnpm exec playwright install chromium`, then `pnpm test:e2e`. The browser check
 drives the assistant with a local scripted OpenAI-compatible endpoint, so it tests
-the loop, real draft builds and the review UI without an AI service. Use `STUDIO_ORIGIN`
+the loop, real draft builds and the review UI without an AI service. `pnpm test:a11y`
+runs axe-core's WCAG 2.1 A/AA rules over the main pages and Studio states and
+fails on serious or critical findings. Automated rules cover only part of
+accessibility, so keyboard and screen-reader testing are still needed. Use `STUDIO_ORIGIN`
 for a different URL, or `PLAYWRIGHT_CHANNEL=chrome` to use an installed Google
 Chrome (also used by CI). On Windows, run backend tests with
 `backend\.venv\Scripts\python.exe -m pytest backend/tests -q`.

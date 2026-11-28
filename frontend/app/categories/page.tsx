@@ -75,7 +75,7 @@ export default async function CategoriesPage() {
               <h1 className="mb-3 text-3xl font-bold md:text-4xl">Categories</h1>
               <p className="text-lg text-muted-foreground">Explore projects organized by technology and domain</p>
               {categoriesRes.success && (
-                <p className="text-sm text-muted-foreground/60 mt-2">
+                <p className="text-sm text-muted-foreground mt-2">
                   {categoriesRes.total} categories • {totalProjects.toLocaleString()} projects available
                 </p>
               )}
@@ -134,7 +134,7 @@ export default async function CategoriesPage() {
                               </li>
                             ))}
                             {category.projectCount > 2 && (
-                              <li className="text-xs text-muted-foreground/70">
+                              <li className="text-xs text-muted-foreground">
                                 +{category.projectCount - 2} more projects
                               </li>
                             )}

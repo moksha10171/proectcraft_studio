@@ -14,9 +14,11 @@
     "test": "pnpm --dir frontend test",
     "test:backend": "backend/.venv/bin/python -m pytest backend/tests -q",
     "setup:backend": "node scripts/backend.mjs --setup",
-    "test:e2e": "node scripts/browser-smoke.mjs"
+    "test:e2e": "node scripts/browser-smoke.mjs",
+    "test:a11y": "node scripts/a11y-check.mjs"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "concurrently": "^9.2.5",
     "playwright": "^1.65.0"
   },

@@ -14,7 +14,7 @@ export default function NotFound() {
                     <div className="mb-8 flex justify-center">
                         <Logo width={96} height={96} showText={false} className="opacity-50 grayscale" />
                     </div>
-                    <div className="mb-8 text-4xl font-bold text-primary/40">404</div>
+                    <div className="mb-8 text-4xl font-bold text-primary">404</div>
                     <h1 className="mb-4 text-3xl font-bold tracking-tight md:text-4xl">Page Not Found</h1>
                     <p className="mb-8 text-lg text-muted-foreground">
                         Sorry, we couldn&apos;t find the page you&apos;re looking for. It might have been moved or deleted.

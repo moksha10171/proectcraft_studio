@@ -74,17 +74,22 @@ export function CircuitCanvas({ circuit, board, states, levels, timing, timeUs, 
           <rect x="157" y="160" width="56" height="130" rx="4" className="board-chip" /><text x="185" y="229" textAnchor="middle" className="chip-label" transform="rotate(-90 185 229)">{board.id === 'uno' ? 'ATmega328P' : board.id === 'pi4' ? 'BCM' : 'AVR'}</text>
           {board.id === 'uno' && <><circle cx="160" cy={bottom - 22} r="6" className="led-unlit" /><circle cx="160" cy={bottom - 22} r="6" className="led-lit" opacity={running ? levels.D13 ?? states.D13 ?? 0 : 0} /><text x="172" y={bottom - 18} className="board-led-label">L · D13</text></>}
         </g>
-        {circuit.parts.map(part => <g key={part.id} className="circuit-part" tabIndex={0} role="button" aria-label={`Move ${part.label} with arrow keys${glow(part.id) !== null ? `. On ${Math.round(glow(part.id)! * 100)} % of the time, driven by ${drives[part.id].pin}` : ''}${status[part.id] ? `. ${status[part.id]!.description}` : ''}`} onKeyDown={event => {
+        {circuit.parts.map(part => {
+          const level = glow(part.id), live = status[part.id]
+          const shown = live?.text ?? (level !== null ? `${drives[part.id].pin} · ${Math.round(level * 100)} % on` : part.value || part.kind)
+          // The accessible name starts with the visible text, then says what the part is doing.
+          const doing = live?.description ?? (level !== null ? `On ${Math.round(level * 100)} % of the time, driven by ${drives[part.id].pin}` : '')
+          return <g key={part.id} className="circuit-part" tabIndex={0} role="button" aria-label={`${part.label} ${shown}.${doing ? ` ${doing}.` : ''} Move with arrow keys`} onKeyDown={event => {
           if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) return
           event.preventDefault()
           onChange({ ...circuit, parts: circuit.parts.map(p => p.id === part.id ? { ...p, x: Math.max(0, p.x + (event.key === 'ArrowRight' ? 10 : event.key === 'ArrowLeft' ? -10 : 0)), y: Math.max(0, p.y + (event.key === 'ArrowDown' ? 10 : event.key === 'ArrowUp' ? -10 : 0)) } : p) })
         }} onPointerDown={event => { if ((event.target as Element).closest('[data-terminal]')) return; const p = point(event); drag.current = { id: part.id, ...p, baseX: part.x, baseY: part.y }; setDragging(true); event.currentTarget.setPointerCapture(event.pointerId) }}>
           <rect x={part.x} y={part.y} width="100" height="64" rx="10" className="part-body" />
-          <text x={part.x + 50} y={part.y + 20} textAnchor="middle" className="part-label">{part.label}</text><text x={part.x + 50} y={part.y + 38} textAnchor="middle" className="part-value">{status[part.id]?.text ?? (glow(part.id) !== null ? `${drives[part.id].pin} · ${Math.round(glow(part.id)! * 100)} % on` : part.value || part.kind)}</text>
+          <text x={part.x + 50} y={part.y + 20} textAnchor="middle" className="part-label">{part.label}</text>{' '}<text x={part.x + 50} y={part.y + 38} textAnchor="middle" className="part-value">{shown}</text>
           {part.kind === 'servo' && <ServoBadge x={part.x + 100} y={part.y} angle={status[part.id]?.angle} />}
           {part.kind === 'buzzer' && <BuzzerBadge x={part.x + 100} y={part.y} active={status[part.id]?.frequency != null} />}
           {part.kind === 'led' && <g aria-hidden="true"><circle cx={part.x + 86} cy={part.y + 14} r="7" className="led-lens" />{(glow(part.id) ?? 0) > 0 && <circle cx={part.x + 86} cy={part.y + 14} r="7" className="led-glow" opacity={0.25 + 0.75 * glow(part.id)!} filter="url(#led-bloom)" />}</g>}
-        </g>)}
+        </g> })}
         {terminals.map(terminal => { const p = terminalPositions[terminal], label = terminal.split(':')[1], isBoard = terminal.startsWith('board:'), isRight = p.x === BOARD_RIGHT; return <g key={terminal} role="button" tabIndex={0} data-terminal={terminal} aria-label={`Inspect terminal ${terminal}`} className="terminal" onClick={() => setSelected(terminal)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelected(terminal) } }}>
           <circle cx={p.x} cy={p.y} r={connected.has(terminal) ? 5 : 4} className={connected.has(terminal) ? 'terminal-dot selected' : 'terminal-dot'} />
           <text x={p.x + (isBoard ? isRight ? -10 : 10 : 0)} y={p.y + (isBoard ? 4 : -7)} textAnchor={isBoard ? isRight ? 'end' : 'start' : 'middle'} className={isBoard ? 'board-pin-label' : 'port-label'}>{label}</text>

@@ -52,7 +52,7 @@ function ApiKeyInput({
       <button
         type="button"
         onClick={() => setShow(v => !v)}
-        className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-300 transition-colors"
+        className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-300 transition-colors"
       >
         {show ? <EyeOff size={12} /> : <Eye size={12} />}
       </button>
@@ -139,7 +139,7 @@ function ModelCard({
     >
       {/* Header row */}
       <div className="flex items-center gap-2 p-3">
-        <GripVertical size={14} className="text-gray-600 shrink-0 cursor-grab" />
+        <GripVertical size={14} className="text-gray-400 shrink-0 cursor-grab" />
 
         {/* Active indicator */}
         <button
@@ -165,7 +165,7 @@ function ModelCard({
               </span>
             )}
           </div>
-          <p className="text-[10px] text-gray-500 font-mono truncate">{model.model}</p>
+          <p className="text-[10px] text-gray-400 font-mono truncate">{model.model}</p>
         </div>
 
         <ProviderBadge provider={model.provider} />
@@ -174,14 +174,14 @@ function ModelCard({
         <div className="flex items-center gap-1 shrink-0">
           <button
             onClick={() => setExpanded(v => !v)}
-            className="p-1 rounded text-gray-500 hover:text-gray-300 hover:bg-white/5 transition-colors"
+            className="p-1 rounded text-gray-400 hover:text-gray-300 hover:bg-white/5 transition-colors"
             title="Configure"
           >
             <Settings2 size={13} />
           </button>
           <button
             onClick={onDelete}
-            className="p-1 rounded text-gray-600 hover:text-red-400 hover:bg-red-500/5 transition-colors"
+            className="p-1 rounded text-gray-400 hover:text-red-400 hover:bg-red-500/5 transition-colors"
             title="Remove model"
           >
             <Trash2 size={13} />
@@ -194,7 +194,7 @@ function ModelCard({
         <div className="px-3 pb-3 border-t border-white/5 pt-3 space-y-3">
           {/* Name */}
           <div>
-            <label className="text-[10px] font-semibold text-gray-500 uppercase tracking-wider block mb-1">Display Name</label>
+            <label className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider block mb-1">Display Name</label>
             <input
               type="text"
               value={model.name}
@@ -206,7 +206,7 @@ function ModelCard({
 
           {/* Provider */}
           <div>
-            <label className="text-[10px] font-semibold text-gray-500 uppercase tracking-wider block mb-1">Provider</label>
+            <label className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider block mb-1">Provider</label>
             <select
               value={model.provider}
               onChange={e => {
@@ -227,7 +227,7 @@ function ModelCard({
 
           {/* Model name */}
           <div>
-            <label className="text-[10px] font-semibold text-gray-500 uppercase tracking-wider block mb-1">Model</label>
+            <label className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider block mb-1">Model</label>
             <input
               type="text"
               value={model.model}
@@ -239,9 +239,9 @@ function ModelCard({
 
           {/* API Key */}
           <div>
-            <label className="text-[10px] font-semibold text-gray-500 uppercase tracking-wider block mb-1">
+            <label className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider block mb-1">
               API Key
-              <span className="ml-1 text-gray-600 font-normal normal-case">(stored locally only)</span>
+              <span className="ml-1 text-gray-400 font-normal normal-case">(stored locally only)</span>
             </label>
             <ApiKeyInput
               value={model.apiKey}
@@ -253,7 +253,7 @@ function ModelCard({
           {/* Base URL (for custom) */}
           {model.provider === 'custom' && (
             <div>
-              <label className="text-[10px] font-semibold text-gray-500 uppercase tracking-wider block mb-1">Base URL</label>
+              <label className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider block mb-1">Base URL</label>
               <input
                 type="text"
                 value={model.baseUrl || ''}
@@ -267,8 +267,8 @@ function ModelCard({
           {/* Temperature + Max Tokens */}
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="text-[10px] font-semibold text-gray-500 uppercase tracking-wider block mb-1">
-                Temperature <span className="text-gray-600 font-normal">{model.temperature ?? 0.2}</span>
+              <label className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider block mb-1">
+                Temperature <span className="text-gray-400 font-normal">{model.temperature ?? 0.2}</span>
               </label>
               <input
                 type="range"
@@ -279,7 +279,7 @@ function ModelCard({
               />
             </div>
             <div>
-              <label className="text-[10px] font-semibold text-gray-500 uppercase tracking-wider block mb-1">Max Tokens</label>
+              <label className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider block mb-1">Max Tokens</label>
               <input
                 type="number"
                 value={model.maxTokens ?? 8192}
@@ -293,10 +293,10 @@ function ModelCard({
           {/* Native tool calling */}
           <div className="flex items-center justify-between py-1">
             <div>
-              <label className="text-[10px] font-semibold text-gray-500 uppercase tracking-wider">
+              <label className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">
                 Native tool calling
               </label>
-              <p className="text-[10px] text-gray-600">Disable for Ollama/local models (uses text fallback)</p>
+              <p className="text-[10px] text-gray-400">Disable for Ollama/local models (uses text fallback)</p>
             </div>
             <button
               type="button"
@@ -311,8 +311,8 @@ function ModelCard({
 
           {/* System prompt override */}
           <div>
-            <label className="text-[10px] font-semibold text-gray-500 uppercase tracking-wider block mb-1">
-              System Prompt Override <span className="text-gray-600 font-normal">(optional)</span>
+            <label className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider block mb-1">
+              System Prompt Override <span className="text-gray-400 font-normal">(optional)</span>
             </label>
             <textarea
               value={model.systemPromptOverride || ''}
@@ -337,7 +337,7 @@ function ModelCard({
               ) : testStatus === 'error' ? (
                 <WifiOff size={11} className="text-red-400" />
               ) : (
-                <Wifi size={11} className="text-gray-500" />
+                <Wifi size={11} className="text-gray-400" />
               )}
               {testStatus === 'testing' ? 'Testing…' : 'Test connection'}
             </button>
@@ -392,7 +392,7 @@ function AddModelPicker({ onAdd }: { onAdd: (provider: AIProvider) => void }) {
               <div className={`h-2 w-2 rounded-full ${PROVIDER_COLORS[p].split(' ')[0].replace('bg-', 'bg-').replace('/10', '')}`} />
               <div>
                 <p className="text-xs font-medium text-gray-200">{PROVIDER_LABELS[p]}</p>
-                <p className="text-[10px] text-gray-500 font-mono">{PROVIDER_DEFAULT_MODELS[p]}</p>
+                <p className="text-[10px] text-gray-400 font-mono">{PROVIDER_DEFAULT_MODELS[p]}</p>
               </div>
             </button>
           ))}
@@ -445,7 +445,7 @@ export default function ModelManager({ models, onModelsChange }: ModelManagerPro
         </div>
         <div>
           <p className="text-xs font-bold text-white leading-none">Models</p>
-          <p className="text-[10px] text-gray-500 leading-none mt-0.5">
+          <p className="text-[10px] text-gray-400 leading-none mt-0.5">
             {models.length} configured · {activeModel ? activeModel.name : 'none active'}
           </p>
         </div>
@@ -459,7 +459,7 @@ export default function ModelManager({ models, onModelsChange }: ModelManagerPro
               <Bot size={28} className="text-violet-400 opacity-60" />
             </div>
             <p className="text-xs font-medium text-gray-400">No models yet</p>
-            <p className="text-[11px] text-gray-600 mt-1 max-w-[200px]">
+            <p className="text-[11px] text-gray-400 mt-1 max-w-[200px]">
               Add a model below. Each model gets its own API key and runs as an independent agent.
             </p>
           </div>
@@ -480,7 +480,7 @@ export default function ModelManager({ models, onModelsChange }: ModelManagerPro
       {/* Footer — add button */}
       <div className="p-3 border-t border-white/5">
         <AddModelPicker onAdd={handleAdd} />
-        <p className="text-[10px] text-gray-600 text-center mt-2">
+        <p className="text-[10px] text-gray-400 text-center mt-2">
           <Key size={9} className="inline mr-1" />
           API keys are stored in your browser and sent through your backend to the provider
         </p>

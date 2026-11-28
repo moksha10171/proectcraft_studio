@@ -33,10 +33,10 @@ function getEmojiIcon(icon: string): string {
 
 function getDifficultyColor(difficulty: string): string {
   const d = difficulty.toLowerCase()
-  if (d === 'beginner') return 'bg-emerald-500'
-  if (d === 'intermediate') return 'bg-amber-500'
-  if (d === 'advanced') return 'bg-rose-500'
-  return 'bg-gray-500'
+  if (d === 'beginner') return 'bg-emerald-700'
+  if (d === 'intermediate') return 'bg-amber-700'
+  if (d === 'advanced') return 'bg-rose-700'
+  return 'bg-gray-600'
 }
 
 // Project Card for category page
@@ -52,7 +52,7 @@ function CategoryProjectCard({ project, categoryIcon }: { project: APIProject, c
           </div>
           <div className="flex flex-col items-end gap-1.5">
             {project.featured === 1 && (
-              <Badge className="bg-amber-500/90 text-white text-[10px] px-2 py-0.5">
+              <Badge className="bg-amber-700 text-white text-[10px] px-2 py-0.5">
                 <Star className="h-3 w-3 mr-1" fill="currentColor" />
                 Featured
               </Badge>

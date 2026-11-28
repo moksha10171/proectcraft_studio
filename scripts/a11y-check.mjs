@@ -1,0 +1,58 @@
+import assert from 'node:assert/strict'
+import AxeBuilder from '@axe-core/playwright'
+import { chromium } from 'playwright'
+
+// Automated WCAG checks (axe-core) over the main pages and Studio states. Use a disposable instance.
+// Automated rules catch only part of accessibility; keyboard and screen-reader testing are still needed.
+const origin = process.env.STUDIO_ORIGIN || 'http://localhost:3000'
+const browser = await chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL || undefined })
+const failures = []
+try {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' })
+  const page = await context.newPage()
+  const scan = async label => {
+    await page.waitForTimeout(250)
+    const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+      .exclude('.monaco-editor') // Third-party editor with its own accessibility mode.
+      .analyze()
+    for (const v of result.violations) failures.push({ label, rule: v.id, impact: v.impact, help: v.help, count: v.nodes.length, targets: v.nodes.slice(0, 4).map(n => `${n.target.join(' ')} :: ${(n.any[0]?.message || n.failureSummary || '').split('\n')[0].slice(0, 150)}`) })
+  }
+  for (const path of ['/', '/about', '/faq', '/projects', '/resources', '/categories', '/search', '/privacy', '/cookies', '/terms', '/missing-page']) {
+    await page.goto(origin + path, { waitUntil: 'networkidle' })
+    await scan(path)
+  }
+
+  const project = await (await page.request.post(origin + '/api/workbench/projects', { data: { name: 'Accessibility check', boardId: 'pi4', template: 'button' } })).json()
+  await page.goto(origin + '/studio', { waitUntil: 'networkidle' })
+  await page.evaluate(id => localStorage.setItem('projectcraft:last-project', id), project.id)
+  await page.reload({ waitUntil: 'networkidle' })
+  await page.locator('.monaco-editor').first().waitFor()
+  await scan('studio dark')
+  const built = page.waitForResponse(r => r.url().endsWith(`/projects/${project.id}/build`))
+  await page.getByRole('button', { name: 'Check syntax', exact: true }).click(); await built
+  await page.getByRole('button', { name: 'Run', exact: true }).click()
+  await page.waitForFunction(() => /(0\.[1-9]\d|[1-9]\.\d\d) s simulated/.test(document.querySelector('.workbench-status')?.textContent || ''), null, { timeout: 90_000 })
+  for (const tab of ['serial', 'plotter', 'signals']) { await page.getByRole('button', { name: tab, exact: true }).click(); await scan(`studio running · ${tab}`) }
+  await page.getByRole('button', { name: 'Stop', exact: true }).click()
+  for (const tab of ['Run history', 'compare', 'notes', 'problems']) { await page.getByRole('button', { name: tab, exact: true }).first().click().catch(() => {}); await scan(`studio · ${tab}`) }
+  await page.request.post(`${origin}/api/workbench/projects/${project.id}/patches`, { data: { baseRevision: 1, files: [{ ...project.files[0], content: '# reviewed\n' + project.files[0].content }], explanation: 'Accessibility check proposal' } })
+  await page.reload({ waitUntil: 'networkidle' }); await page.locator('.monaco-editor').first().waitFor()
+  await page.getByRole('button', { name: 'Assistant', exact: true }).click()
+  await page.getByRole('region', { name: 'Proposed changes' }).waitFor()
+  await scan('assistant with proposal')
+  await page.getByRole('button', { name: 'Configure AI providers' }).click(); await scan('assistant provider settings')
+  await page.getByRole('button', { name: 'Close assistant' }).click()
+  await page.getByRole('button', { name: 'Toggle color theme' }).click(); await scan('studio light')
+  await page.getByRole('button', { name: 'Assistant', exact: true }).click()
+  await page.getByRole('region', { name: 'Proposed changes' }).waitFor(); await scan('assistant light')
+  await page.getByRole('button', { name: 'Close assistant' }).click()
+  await page.getByRole('button', { name: 'New project', exact: true }).click(); await page.getByRole('dialog').waitFor(); await scan('new project dialog light')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(origin + '/studio', { waitUntil: 'networkidle' }); await page.locator('.monaco-editor').first().waitFor(); await scan('studio phone')
+} finally {
+  await browser.close()
+}
+const blocking = failures.filter(f => f.impact === 'serious' || f.impact === 'critical')
+if (process.env.A11Y_REPORT) console.log(JSON.stringify(failures, null, 1))
+assert.deepEqual(blocking.map(f => `${f.label}: ${f.rule} (${f.count}) ${f.targets[0]}`), [])
+console.log(`Accessibility check passed: no serious or critical axe violations (${failures.length} lesser findings).`)

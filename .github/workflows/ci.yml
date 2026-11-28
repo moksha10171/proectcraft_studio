@@ -75,6 +75,7 @@ jobs:
             sleep 1
           done
           pnpm test:e2e
+          pnpm test:a11y
         env:
           PROJECTCRAFT_DATA_PATH: ${{ runner.temp }}/projectcraft-browser/studio
           PLAYWRIGHT_CHANNEL: chrome

@@ -73,7 +73,7 @@ export default function PrivacyPage() {
               <h2 className="text-xl font-semibold mb-4">Cookies</h2>
               <p className="text-muted-foreground leading-relaxed">
                 We use minimal browser storage for theme preferences and bookmarks. No authentication cookies are used.
-                See our <a href="/cookies" className="text-primary hover:underline">Cookie Policy</a> for details.
+                See our <a href="/cookies" className="text-primary underline underline-offset-2">Cookie Policy</a> for details.
               </p>
             </section>
           </article>
