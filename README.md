@@ -50,8 +50,8 @@ before you review them. Designed for students, educators and makers.
 - **Portable experiments:** export and re-import source, board, core version,
   connections, notes and recordings as one JSON bundle; compare saved runs.
 - **Starter experiments:** blink, button input, analog dimmer, servo control and
-  buzzer melody templates,
-  plus downloadable [Arduino and Raspberry Pi sources](examples/README.md).
+  buzzer melody templates, plus catalog [Arduino and Raspberry Pi examples](examples/README.md)
+  that you can open directly as Studio projects or download.
 
 **Current limits:** the Uno (AVR8js) and Raspberry Pi Python (GPIO simulation) are
 the only executed targets, and neither models I2C/SPI peripherals or external

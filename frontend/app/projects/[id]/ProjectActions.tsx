@@ -2,10 +2,9 @@
 
 import { BookmarkButton } from '@/components/BookmarkButton'
 import { Button } from '@/components/ui/button'
-import { ArrowRight, MessageSquare, Sparkles } from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
 import Link from 'next/link'
-import { useState } from 'react'
-import { ProjectChatSidebar } from '@/components/chat/project-chat-sidebar'
+import { OpenInStudio } from '@/components/open-in-studio'
 
 interface ProjectActionsProps {
     projectSlug: string
@@ -24,34 +23,13 @@ export function ProjectActions({
     categorySlug,
     categoryName,
 }: ProjectActionsProps) {
-    const [isChatOpen, setIsChatOpen] = useState(false)
-
     return (
         <>
             <div className="flex flex-wrap gap-3">
-                <a
-                    href={downloadUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex"
-                >
-                    <Button
-                        variant="default"
-                        size="lg"
-                        className="rounded-xl h-12 px-6 touch-action-manipulation active:scale-[0.98]"
-                    >
-                        Download Project
-                    </Button>
-                </a>
+                <OpenInStudio slug={projectSlug} size="lg" className="rounded-xl h-12 px-6 touch-action-manipulation active:scale-[0.98]" />
 
-                <Button
-                    variant="outline"
-                    size="lg"
-                    onClick={() => setIsChatOpen(true)}
-                    className="rounded-xl h-12 px-6 bg-transparent touch-action-manipulation active:scale-[0.98] border-primary/20 hover:bg-primary/5 hover:border-primary/50 text-foreground"
-                >
-                    <MessageSquare className="mr-2 h-4 w-4" />
-                    AI Assistant
+                <Button variant="outline" size="lg" asChild className="rounded-xl h-12 px-6 bg-transparent touch-action-manipulation active:scale-[0.98] border-primary/20 hover:bg-primary/5 hover:border-primary/50 text-foreground">
+                    <a href={downloadUrl} target="_blank" rel="noopener noreferrer">Download source</a>
                 </Button>
 
                 <BookmarkButton
@@ -79,13 +57,6 @@ export function ProjectActions({
                     </Button>
                 )}
             </div>
-
-            <ProjectChatSidebar
-                isOpen={isChatOpen}
-                onClose={() => setIsChatOpen(false)}
-                projectTitle={projectTitle}
-                projectSlug={projectSlug}
-            />
         </>
     )
 }

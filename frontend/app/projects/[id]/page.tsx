@@ -5,37 +5,21 @@ import { Header } from "@/components/header"
 import { Footer } from "@/components/footer"
 import { BottomNavigation } from "@/components/bottom-navigation"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
 import { fetchProject, fetchProjects, APIProject } from "@/lib/projectcraft-api"
 import {
-  ChevronLeft, Download, Eye, Star, ArrowRight, Clock,
-  CheckCircle, ExternalLink, Zap
+  Download,
+  Star,
+  Clock,
+  CheckCircle,
+  Zap,
 } from "lucide-react"
 import { SoftwareApplicationSchema, BreadcrumbListSchema } from "@/components/seo/json-ld"
 import { BreadcrumbSchema } from "@/components/seo/breadcrumb-schema"
 import { generateBreadcrumbs } from "@/lib/metadata-utils"
 import { DownloadButton } from "./DownloadButton"
 import { ProjectActions } from "./ProjectActions"
-
-// API Icon to Emoji mapping
-const iconToEmoji: Record<string, string> = {
-  "fas fa-globe": "🌐",
-  "fas fa-mobile-alt": "📱",
-  "fas fa-gamepad": "🎮",
-  "fas fa-brain": "🤖",
-  "fas fa-microchip": "🔧",
-  "fas fa-cogs": "⚙️",
-  "fas fa-desktop": "💻",
-  "fas fa-server": "🖥️",
-  "fas fa-link": "🔗",
-  "fas fa-shield-alt": "🔒",
-  "fas fa-terminal": "💾",
-  "fas fa-database": "📊",
-}
-
-function getEmojiIcon(icon: string): string {
-  return iconToEmoji[icon] || "📁"
-}
+import { OpenInStudio } from "@/components/open-in-studio"
+import { APP_CONFIG } from "@/lib/config"
 
 function getDifficultyColor(difficulty: string): string {
   const d = difficulty.toLowerCase()
@@ -62,10 +46,6 @@ function RelatedProjectCard({ project }: { project: APIProject }) {
         <Badge variant="outline" className={`text-[10px] ${getDifficultyColor(project.difficulty)}`}>
           {project.difficulty}
         </Badge>
-        <span className="flex items-center gap-1">
-          <Download className="h-3 w-3" />
-          {project.downloadCount}
-        </span>
       </div>
     </Link>
   )
@@ -88,12 +68,12 @@ export async function generateMetadata({ params }: ProjectPageProps): Promise<Me
 
   const project = projectRes.data
 
-  const enhancedDescription = `${project.shortDescription || project.description} Download complete source code, documentation, and learn how to build this project. Test similar projects virtually in our AI Studio before building with real hardware.`
+  const enhancedDescription = `${project.shortDescription || project.description} Get the source file, or open it in ProjectCraft Studio to build, simulate and inspect it before wiring real hardware.`
 
   return {
     title: `${project.title} | ProjectCraft`,
     description: enhancedDescription,
-    keywords: [...(project.tags || []), ...(project.technologies || []), 'arduino', 'example source', 'free download'],
+    keywords: [...(project.tags || []), ...(project.technologies || []), 'example source', 'open source'],
     openGraph: {
       title: project.title,
       description: enhancedDescription,
@@ -105,7 +85,7 @@ export async function generateMetadata({ params }: ProjectPageProps): Promise<Me
       description: enhancedDescription,
     },
     alternates: {
-      canonical: `https://projectcraft.in/projects/${id}`,
+      canonical: `${APP_CONFIG.url}/projects/${id}`,
     },
   }
 }
@@ -143,7 +123,7 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
       <SoftwareApplicationSchema
         name={project.title}
         description={project.shortDescription || project.description}
-        url={`https://projectcraft.in/projects/${project.slug}`}
+        url={`${APP_CONFIG.url}/projects/${project.slug}`}
         downloadUrl={downloadUrl}
         rating={project.rating}
         ratingCount={project.ratingCount}
@@ -195,7 +175,7 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
                 <div className="flex-1">
                   <div className="flex flex-wrap items-center gap-2 mb-4">
                     {project.featured === 1 && (
-                      <Badge className="bg-amber-500 text-white">
+                      <Badge className="bg-amber-700 text-white">
                         <Star className="h-3 w-3 mr-1" fill="currentColor" />
                         Featured
                       </Badge>
@@ -216,14 +196,6 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
 
                   {/* Quick Stats */}
                   <div className="flex flex-wrap items-center gap-6 text-sm text-muted-foreground mb-6">
-                    <div className="flex items-center gap-2">
-                      <Eye className="h-4 w-4" />
-                      <span>{project.viewCount.toLocaleString()} views</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Download className="h-4 w-4" />
-                      <span>{project.downloadCount.toLocaleString()} downloads</span>
-                    </div>
                     {project.rating && (
                       <div className="flex items-center gap-2">
                         <Star className="h-4 w-4 text-amber-500" fill="currentColor" />
@@ -242,7 +214,7 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
                   <ProjectActions
                     projectSlug={project.slug}
                     projectTitle={project.title}
-                    projectUrl={`https://projectcraft.in/projects/${project.slug}`}
+                    projectUrl={`${APP_CONFIG.url}/projects/${project.slug}`}
                     downloadUrl={downloadUrl}
                     categorySlug={project.category?.slug}
                     categoryName={project.category?.name}
@@ -403,7 +375,7 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
                   <Download className="h-8 w-8 text-primary mx-auto mb-3" />
                   <h3 className="font-semibold mb-2">Ready to Start?</h3>
                   <p className="text-sm text-muted-foreground mb-4">
-                    Download the complete project with source code and documentation.
+                    Download the example source file.
                   </p>
                   <DownloadButton
                     downloadUrl={downloadUrl}
@@ -423,14 +395,9 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
                     </div>
                     <h3 className="font-semibold mb-2">Open it in Studio</h3>
                     <p className="text-sm text-muted-foreground mb-4">
-                      Build the sketch with the real Arduino compiler and, for the Uno, run it in the browser emulator. Emulation is not a substitute for testing on hardware.
+                      Open it as a Studio project to build or check it, run it in the simulator and inspect the signals. A simulation is not a substitute for testing on hardware.
                     </p>
-                    <Button variant="outline" asChild className="w-full rounded-xl touch-action-manipulation active:scale-[0.98] bg-transparent">
-                      <Link href="/studio">
-                        Open Studio
-                        <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
-                      </Link>
-                    </Button>
+                    <OpenInStudio slug={project.slug} variant="outline" className="w-full rounded-xl touch-action-manipulation active:scale-[0.98] bg-transparent" />
                   </div>
                 )}
               </div>
@@ -488,32 +455,6 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
                     </p>
                   </Link>
                 )}
-
-                {/* AI Development - Always useful */}
-                <Link
-                  href="/studio"
-                  className="group rounded-xl border border-border bg-card p-4 transition-all hover:border-primary/50 hover:shadow-md touch-action-manipulation active:scale-[0.98]"
-                >
-                  <div className="mb-2">
-                    <h3 className="font-semibold group-hover:text-primary transition-colors">AI Studio</h3>
-                  </div>
-                  <p className="text-sm text-muted-foreground">
-                    Generate and review embedded code using your configured AI provider
-                  </p>
-                </Link>
-
-                {/* Hosting - Always useful for deployment */}
-                <Link
-                  href="/resources/esp32"
-                  className="group rounded-xl border border-border bg-card p-4 transition-all hover:border-primary/50 hover:shadow-md touch-action-manipulation active:scale-[0.98]"
-                >
-                  <div className="mb-2">
-                    <h3 className="font-semibold group-hover:text-primary transition-colors">ESP32 & IoT</h3>
-                  </div>
-                  <p className="text-sm text-muted-foreground">
-                    Wi-Fi microcontroller references and connected hardware
-                  </p>
-                </Link>
 
                 {/* Browse All Resources */}
                 <Link

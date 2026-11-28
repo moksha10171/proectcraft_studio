@@ -71,7 +71,8 @@ export function BookmarkButton({
       onClick={handleClick}
       disabled={isButtonLoading}
       className={cn('transition-all', bookmarked && 'text-amber-600 dark:text-amber-400', className)}
-      aria-label={bookmarked ? `Remove ${title} from bookmarks` : `Add ${title} to bookmarks`}
+      // With a visible label the accessible name starts with it; the icon-only form describes the action.
+      aria-label={showLabel ? (bookmarked ? `Bookmarked ${title}, remove` : `Bookmark ${title}`) : bookmarked ? `Remove ${title} from bookmarks` : `Add ${title} to bookmarks`}
       title={bookmarked ? 'Remove from bookmarks' : 'Save to bookmarks (stored locally)'}
     >
       {isButtonLoading ? (

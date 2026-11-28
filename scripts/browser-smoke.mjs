@@ -7,6 +7,7 @@ const origin = process.env.STUDIO_ORIGIN || 'http://localhost:3000'
 const browser = await chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL || undefined })
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } })
+  page.setDefaultTimeout(60_000) // Slow or busy machines need more than Playwright's 30 s.
   const replaceSource = async content => {
     await page.locator('.monaco-editor .view-lines').click()
     await page.keyboard.press('ControlOrMeta+A')
@@ -22,6 +23,8 @@ try {
     const response = await page.goto(origin + path, { waitUntil: 'networkidle' })
     assert.equal(response.status(), 200, path)
   }
+  // An empty instance opens the dialog itself once loading finishes; an instance with projects opens the editor.
+  await page.locator('dialog[open], .monaco-editor').first().waitFor()
   if (!await page.getByRole('dialog').count()) await page.getByRole('button', { name: 'New project', exact: true }).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('Project name', { exact: true }).fill('Browser blink experiment')
@@ -41,13 +44,13 @@ try {
     assert.equal(build.status, 'passed', build.output)
     assert.ok(build.artifact?.content.startsWith(':'))
     await page.getByRole('button', { name: 'Run', exact: true }).click()
-    await page.waitForFunction(() => /[2-9]\.\d{2} s simulated/.test(document.querySelector('.workbench-status')?.textContent || ''), { timeout: 30_000 })
+    await page.waitForFunction(() => /[2-9]\.\d{2} s simulated/.test(document.querySelector('.workbench-status')?.textContent || ''), undefined, { timeout: 30_000 })
     await page.getByRole('button', { name: 'serial', exact: true }).click()
     await page.getByText(/LED on/).last().waitFor()
     // Real Blink toggles D13 every second: the analyzer must measure a 0.5 Hz, 50 % signal.
-    await page.waitForFunction(() => /[3-9]\.\d{2} s simulated/.test(document.querySelector('.workbench-status')?.textContent || ''), { timeout: 30_000 })
+    await page.waitForFunction(() => /[3-9]\.\d{2} s simulated/.test(document.querySelector('.workbench-status')?.textContent || ''), undefined, { timeout: 30_000 })
     await page.getByRole('button', { name: 'signals', exact: true }).click()
-    await page.waitForFunction(() => /0\.500 Hz/.test(document.querySelector('.signal-measurements')?.textContent || ''), { timeout: 15_000 })
+    await page.waitForFunction(() => /0\.500 Hz/.test(document.querySelector('.signal-measurements')?.textContent || ''), undefined, { timeout: 15_000 })
     assert.match(await page.locator('.signal-measurements').innerText(), /D13[\s\S]*50\.0 %/)
     const vcdDownload = page.waitForEvent('download')
     await page.getByRole('button', { name: /VCD/ }).click()
@@ -95,7 +98,7 @@ try {
     await page.getByRole('button', { name: 'Build', exact: true }).click()
     assert.equal((await (await fasterBuild).json()).status, 'passed')
     await page.getByRole('button', { name: 'Run', exact: true }).click()
-    await page.waitForFunction(() => /[2-9]\.\d{2} s simulated/.test(document.querySelector('.workbench-status')?.textContent || ''), { timeout: 30_000 })
+    await page.waitForFunction(() => /[2-9]\.\d{2} s simulated/.test(document.querySelector('.workbench-status')?.textContent || ''), undefined, { timeout: 30_000 })
     // Export immediately after Stop must include the recording still being saved.
     await page.getByRole('button', { name: 'Stop', exact: true }).click()
     const savedDownload = page.waitForEvent('download')
@@ -171,7 +174,7 @@ try {
     await plotSeries.getByRole('button', { name: /duty\s*255/ }).waitFor()
     assert.match(await page.locator('.plotter .signal-summary').innerText(), /\d+ samples from \d+ serial lines/)
     await page.getByRole('button', { name: 'signals', exact: true }).click()
-    await page.waitForFunction(() => /490\.\d Hz/.test(document.querySelector('.signal-measurements')?.textContent || ''), { timeout: 20_000 })
+    await page.waitForFunction(() => /490\.\d Hz/.test(document.querySelector('.signal-measurements')?.textContent || ''), undefined, { timeout: 20_000 })
     const dimmerCapture = page.waitForResponse(r => r.url().endsWith(`/projects/${dimmerProject.id}/recordings`))
     await page.getByRole('button', { name: 'Stop', exact: true }).click()
     const dimmerTrace = (await (await dimmerCapture).json()).trace
@@ -201,7 +204,7 @@ try {
     await page.getByRole('button', { name: 'serial', exact: true }).click()
     await page.getByText(/LED blinking on GPIO17/).last().waitFor({ timeout: 90_000 })
     await page.getByRole('button', { name: 'signals', exact: true }).click()
-    await page.waitForFunction(() => /0\.500 Hz/.test(document.querySelector('.signal-measurements')?.textContent || ''), { timeout: 30_000 })
+    await page.waitForFunction(() => /0\.500 Hz/.test(document.querySelector('.signal-measurements')?.textContent || ''), undefined, { timeout: 30_000 })
     assert.match(await page.locator('.signal-measurements').innerText(), /GPIO17[\s\S]*50\.0 %/)
     const piBlinkCapture = page.waitForResponse(r => r.url().endsWith(`/projects/${piBlink.id}/recordings`))
     await page.getByRole('button', { name: 'Stop', exact: true }).click()
@@ -216,7 +219,7 @@ try {
     await page.getByRole('button', { name: 'Run', exact: true }).click()
     const hold = page.getByRole('button', { name: 'Hold button', exact: true })
     // Wait for the interpreter to start: simulated time only advances once the script is running.
-    await page.waitForFunction(() => /(0\.[1-9]\d|[1-9]\.\d\d) s simulated/.test(document.querySelector('.workbench-status')?.textContent || ''), { timeout: 90_000 })
+    await page.waitForFunction(() => /(0\.[1-9]\d|[1-9]\.\d\d) s simulated/.test(document.querySelector('.workbench-status')?.textContent || ''), undefined, { timeout: 90_000 })
     await hold.focus()
     await page.keyboard.down('Space')
     await page.getByRole('button', { name: /On 100 % of the time, driven by GPIO17/ }).waitFor({ timeout: 10_000 })
@@ -273,6 +276,35 @@ try {
     await buildAndRun(piServo, 'Check syntax')
     await part(/Servo at 180 degrees, driven by GPIO18/).waitFor({ timeout: 90_000 })
     await page.getByRole('button', { name: 'Stop', exact: true }).click()
+  }
+
+  // A catalog example opens as a real Studio project with its source and circuit.
+  {
+    await page.goto(origin + '/projects/arduino-potentiometer-dimmer', { waitUntil: 'networkidle' })
+    const opened = page.waitForResponse(r => r.url().endsWith('/api/workbench/examples/arduino-potentiometer-dimmer'))
+    await page.getByRole('button', { name: 'Open in Studio' }).first().click()
+    const example = await (await opened).json()
+    assert.deepEqual(example.circuit.parts.map(part => part.kind), ['potentiometer', 'resistor', 'led'])
+    await page.waitForURL(origin + '/studio')
+    await page.locator('.monaco-editor').first().waitFor()
+    assert.equal(await page.getByLabel('Project name', { exact: true }).first().inputValue(), 'Arduino Potentiometer Dimmer')
+    await page.waitForFunction(() => /POT_PIN\s*=\s*A0/.test(document.querySelector('.monaco-editor')?.textContent || ''))
+  }
+
+  // "New project" opened while Studio is still loading stays open when the last project arrives.
+  {
+    let release
+    const gate = new Promise(resolve => { release = resolve })
+    const holdList = async route => { if (route.request().method() === 'GET') await gate; await route.continue() }
+    await page.route('**/api/workbench/projects', holdList)
+    await page.goto(origin + '/studio', { waitUntil: 'domcontentloaded' })
+    await page.getByRole('button', { name: 'New project', exact: true }).click()
+    await page.getByRole('dialog').waitFor()
+    release()
+    await page.locator('.monaco-editor').first().waitFor()
+    assert.equal(await page.getByRole('dialog').count(), 1, 'loading the last project must not close the dialog')
+    await page.unroute('**/api/workbench/projects', holdList)
+    await page.getByRole('button', { name: 'Close new project' }).click()
   }
 
   // Real Python parser path, without execution or an API key.
@@ -395,7 +427,7 @@ try {
   await page.getByRole('dialog').waitFor()
   assert.equal(await page.locator('body').evaluate(el => el.scrollWidth <= window.innerWidth), true)
   assert.deepEqual(errors, [])
-  console.log('Project creation, local editor, build/availability, firmware capture, stale status, export/import, assistant draft-verify-review loop, serial plotter, LED glow, Raspberry Pi simulation, servo and buzzer, and mobile circuit checks passed.')
+  console.log('Project creation, local editor, build/availability, firmware capture, stale status, export/import, assistant draft-verify-review loop, serial plotter, LED glow, Raspberry Pi simulation, servo and buzzer, catalog examples, slow-load dialog, and mobile circuit checks passed.')
 } finally {
   await browser.close()
 }

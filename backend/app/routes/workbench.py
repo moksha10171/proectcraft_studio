@@ -8,11 +8,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.models import ExperimentProject, ExperimentRevision, ExperimentPatch, ExperimentRun, Workspace
+from app.config import PROJECTS_DIR
 from app.db import repo
-from app.domain.project import Contract, ProjectContent, SaveProject, ProposedFiles, Diagnostic, Dependency, BOARDS
+from app.domain.project import Source, Contract, ProjectContent, SaveProject, ProposedFiles, Diagnostic, Dependency, BOARDS
+from app.routes.projects import _get_projects
 from app.routes.studio import get_db
 from app.services.experiments import get_project, save_project, create_project, propose_files, decide_patch
-from app.services.builds import build_project, toolchain_info
+from app.services.builds import build_project
 
 router = APIRouter(prefix='/workbench', tags=['workbench'])
 
@@ -309,6 +311,27 @@ def projects(db: Session = Depends(get_db)):
 @router.post('/projects')
 def new_project(body: NewProject, db: Session = Depends(get_db)):
     return create_project(db, template(body))
+
+
+# Catalog examples that match a starter template get that template's circuit and notes.
+EXAMPLE_TEMPLATES = {'arduino-led-blink': ('uno', 'blink'), 'arduino-button-input': ('uno', 'button'),
+                     'arduino-potentiometer-dimmer': ('uno', 'dimmer'), 'raspberry-pi-led-blink': ('pi4', 'blink')}
+
+
+@router.post('/examples/{slug}')
+def open_example(slug: str, db: Session = Depends(get_db)):
+    """Create a Studio project from a catalog example's source file."""
+    entry = next((p for p in _get_projects() if p.get('slug') == slug), None)
+    root = PROJECTS_DIR.parent.parent
+    examples = (root / 'examples').resolve()
+    source = (root / str((entry or {}).get('downloadPath', '')).lstrip('/')).resolve()
+    if not entry or not source.is_file() or not source.is_relative_to(examples):
+        raise HTTPException(404, 'Example not found')
+    board, name = EXAMPLE_TEMPLATES.get(slug, ('pi4' if source.suffix == '.py' else 'uno', 'empty'))
+    content = template(NewProject(name=entry['title'][:100], boardId=board, template=name))
+    content.files = [Source(name=source.name, content=source.read_text(encoding='utf-8'))]
+    content.notes = f'Opened from the catalog example "{entry["title"]}".\n{content.notes}'
+    return create_project(db, content)
 
 
 @router.post('/import')

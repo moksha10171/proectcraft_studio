@@ -10,6 +10,7 @@ const failures = []
 try {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' })
   const page = await context.newPage()
+  page.setDefaultTimeout(90_000) // The first Python run and slow CI machines need more than Playwright's 30 s.
   const scan = async label => {
     await page.waitForTimeout(250)
     const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
@@ -17,7 +18,7 @@ try {
       .analyze()
     for (const v of result.violations) failures.push({ label, rule: v.id, impact: v.impact, help: v.help, count: v.nodes.length, targets: v.nodes.slice(0, 4).map(n => `${n.target.join(' ')} :: ${(n.any[0]?.message || n.failureSummary || '').split('\n')[0].slice(0, 150)}`) })
   }
-  for (const path of ['/', '/about', '/faq', '/projects', '/resources', '/categories', '/search', '/privacy', '/cookies', '/terms', '/missing-page']) {
+  for (const path of ['/', '/about', '/faq', '/projects', '/resources', '/categories', '/search', '/privacy', '/cookies', '/terms', '/missing-page', '/projects/arduino-led-blink', '/resources/arduino', '/resources/arduino/arduino-uno-r4-wifi']) {
     await page.goto(origin + path, { waitUntil: 'networkidle' })
     await scan(path)
   }
@@ -31,7 +32,7 @@ try {
   const built = page.waitForResponse(r => r.url().endsWith(`/projects/${project.id}/build`))
   await page.getByRole('button', { name: 'Check syntax', exact: true }).click(); await built
   await page.getByRole('button', { name: 'Run', exact: true }).click()
-  await page.waitForFunction(() => /(0\.[1-9]\d|[1-9]\.\d\d) s simulated/.test(document.querySelector('.workbench-status')?.textContent || ''), null, { timeout: 90_000 })
+  await page.waitForFunction(() => /(0\.[1-9]\d|[1-9]\.\d\d) s simulated/.test(document.querySelector('.workbench-status')?.textContent || ''), undefined, { timeout: 90_000 })
   for (const tab of ['serial', 'plotter', 'signals']) { await page.getByRole('button', { name: tab, exact: true }).click(); await scan(`studio running · ${tab}`) }
   await page.getByRole('button', { name: 'Stop', exact: true }).click()
   for (const tab of ['Run history', 'compare', 'notes', 'problems']) { await page.getByRole('button', { name: tab, exact: true }).first().click().catch(() => {}); await scan(`studio · ${tab}`) }

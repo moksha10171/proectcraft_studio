@@ -222,3 +222,32 @@ def test_raspberry_pi_templates_have_circuits_and_record_simulated_runs(client):
     nano = create(client, boardId='nano')
     nano_build = {'id': 'x'}
     assert client.post(f'/api/workbench/projects/{nano["id"]}/recordings', json={'buildId': nano_build['id'], 'events': [], 'durationUs': 1}).status_code == 404
+
+
+def test_every_catalog_example_opens_as_a_project_with_its_source(client):
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[2]
+    catalog = client.get('/api/projects/list?limit=100').json()['data']
+    assert len(catalog) >= 4
+    for entry in catalog:
+        response = client.post(f'/api/workbench/examples/{entry["slug"]}')
+        assert response.status_code == 200, response.text
+        project = response.json()
+        source = root / entry['downloadPath']
+        assert [(f['name'], f['content']) for f in project['files']] == [(source.name, source.read_text())]
+        assert project['boardId'] == ('pi4' if source.suffix == '.py' else 'uno') and project['name'] == entry['title']
+        assert project['notes'].startswith(f'Opened from the catalog example "{entry["title"]}".')
+        assert project['circuit']['parts'] or entry['slug'] == 'arduino-led-blink', 'examples with external parts come with their circuit'
+    assert client.post('/api/workbench/examples/no-such-example').status_code == 404
+
+
+def test_catalog_entries_cannot_read_outside_the_examples_folder(client, monkeypatch):
+    monkeypatch.setattr('app.routes.workbench._get_projects', lambda: [{'slug': 'escape', 'title': 'x', 'downloadPath': 'examples/../backend/app/main.py'}])
+    assert client.post('/api/workbench/examples/escape').status_code == 404
+
+
+def test_board_list_does_not_wait_for_the_compiler(client):
+    with patch('app.services.builds.toolchain_info', AsyncMock(side_effect=AssertionError('must not run the toolchain'))):
+        response = client.get('/api/workbench/boards')
+    assert response.status_code == 200
+    assert [b['id'] for b in response.json()['boards']] == ['uno', 'nano', 'mega', 'pi4']
