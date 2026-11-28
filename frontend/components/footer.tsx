@@ -61,7 +61,7 @@ export function Footer() {
             </h3>
             <ul className="space-y-3 text-sm">
               <li><Link href="/#setup-guide" className="text-muted-foreground transition-colors hover:text-primary">Setup Guide</Link></li>
-              <li><Link href="/api/health" className="text-muted-foreground transition-colors hover:text-primary">Health Check</Link></li>
+              <li><a href="/api/health" className="text-muted-foreground transition-colors hover:text-primary">Health Check</a></li>
               <li><Link href="/faq" className="text-muted-foreground transition-colors hover:text-primary">FAQ</Link></li>
               <li>
                 <Link href={`${APP_CONFIG.githubUrl}/issues`} target="_blank" rel="noopener noreferrer" className="text-muted-foreground transition-colors hover:text-primary">

@@ -54,9 +54,9 @@ export default function PrivacyPage() {
             <section>
               <h2 className="text-xl font-semibold mb-4">AI Features</h2>
               <p className="text-muted-foreground leading-relaxed">
-                When you use AI features (Studio, Chat), your prompts are sent directly
+                When you use the Studio assistant, your prompts and project files are sent
                 from your server to the AI provider you configure (Gemini, Groq, OpenAI, Anthropic or a compatible local server) using your own API keys.
-                ProjectCraft does not proxy these requests through any third-party service.
+                They go from your backend straight to that provider. If you configure Serper or Brave, the assistant&apos;s web searches go to that service.
                 You are responsible for reviewing each provider&apos;s privacy policy and managing your API usage.
               </p>
             </section>
@@ -72,7 +72,7 @@ export default function PrivacyPage() {
             <section>
               <h2 className="text-xl font-semibold mb-4">Cookies</h2>
               <p className="text-muted-foreground leading-relaxed">
-                We use minimal browser storage for theme preferences and bookmarks. No authentication cookies are used.
+                ProjectCraft sets no cookies. It keeps preferences, drafts and your AI settings in your browser&apos;s localStorage.
                 See our <a href="/cookies" className="text-primary underline underline-offset-2">Cookie Policy</a> for details.
               </p>
             </section>

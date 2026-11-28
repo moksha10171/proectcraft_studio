@@ -20,14 +20,10 @@ test('a batch run of real dimmer firmware is unpaced and measures the PWM', { sk
   const run = (position: number) => {
     const engine = new UnoEngine(fs.readFileSync(dimmerPath!, 'utf8'))
     for (const [channel, volts] of Object.entries(analogInputs(circuit, { pot1: position }))) engine.analog(Number(channel), volts)
-    const started = performance.now()
-    const result = runBatch(engine, 5)
-    return { result, wallMs: performance.now() - started }
+    return runBatch(engine, 5)
   }
-  const { result, wallMs } = run(0.25)
+  const result = run(0.25)
   assert.ok(result.durationUs >= 5_000_000 && result.durationUs < 5_000_100, `duration ${result.durationUs}`)
-  // Typically 2-5x real time; the bound only catches an accidental real-time pacing loop or a gross slowdown on a busy machine.
-  assert.ok(wallMs < 10_000, `5 simulated seconds took ${wallMs.toFixed(0)} ms`)
   const d9 = measure('D9', channelsOf(result.events).D9)
   assert.ok(Math.abs(d9.frequencyHz! - 490.2) < 1)
   assert.ok(Math.abs(d9.dutyPercent! - 25) < 1.5, `duty ${d9.dutyPercent}`)

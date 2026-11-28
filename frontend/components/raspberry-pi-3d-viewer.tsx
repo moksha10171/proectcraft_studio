@@ -13,7 +13,6 @@ interface RaspberryPi3DViewerProps {
 
 export function RaspberryPi3DViewer({
   componentName,
-  componentSlug,
   sketchfabId,
   compact = false
 }: RaspberryPi3DViewerProps) {

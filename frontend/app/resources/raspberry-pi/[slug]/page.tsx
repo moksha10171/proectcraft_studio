@@ -1,17 +1,18 @@
+import { APP_CONFIG } from "@/lib/config"
 import { Header } from "@/components/header"
 import { Footer } from "@/components/footer"
 import { BottomNavigation } from "@/components/bottom-navigation"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
-import { ArrowLeft, Copy, ExternalLink } from "lucide-react"
+import { ArrowLeft, ExternalLink } from "lucide-react"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import raspberryPiData from "@/data/resources/raspberry-pi-resources.json"
 import { Metadata } from "next"
 import { CodeSnippet } from "@/components/code-snippet"
 import { RaspberryPi3DViewer } from "@/components/raspberry-pi-3d-viewer"
-import { getRaspberryPi3DData, hasRaspberryPi3DVisualization, getRaspberryPiPlaceholderImages } from "@/lib/raspberry-pi-3d-models"
+import { getRaspberryPi3DData, hasRaspberryPi3DVisualization } from "@/lib/raspberry-pi-3d-models"
 import { ArticleSchema } from "@/components/seo/json-ld"
 
 type ComponentData = typeof raspberryPiData.boards[0] | typeof raspberryPiData.components[0]
@@ -56,9 +57,6 @@ export default async function RaspberryPiComponentPage({ params }: { params: Pro
     const hasVisualization = hasRaspberryPi3DVisualization(component.slug)
 
     // Use provided images or fallback to placeholder
-    const componentImages = visualizationData.images.length > 0
-        ? visualizationData.images
-        : getRaspberryPiPlaceholderImages(component.name, component.category)
 
     return (
         <>
@@ -66,7 +64,7 @@ export default async function RaspberryPiComponentPage({ params }: { params: Pro
             <ArticleSchema
                 headline={component.name}
                 description={component.shortDesc}
-                url={`https://projectcraft.in/resources/raspberry-pi/${component.slug}`}
+                url={`${APP_CONFIG.url}/resources/raspberry-pi/${component.slug}`}
                 keywords={[component.category, 'Raspberry Pi', component.name, ...(component.useCases || []).slice(0, 3)]}
             />
 

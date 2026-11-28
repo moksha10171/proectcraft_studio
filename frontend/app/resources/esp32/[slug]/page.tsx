@@ -1,20 +1,19 @@
+import { APP_CONFIG } from "@/lib/config"
 import { Header } from "@/components/header"
 import { Footer } from "@/components/footer"
 import { BottomNavigation } from "@/components/bottom-navigation"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
-import { ArrowLeft, Copy, ExternalLink } from "lucide-react"
+import { ArrowLeft, ExternalLink } from "lucide-react"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import esp32Data from "@/data/resources/esp32-resources.json"
 import { Metadata } from "next"
 import { CodeSnippet } from "@/components/code-snippet"
 import { ESP323DViewer } from "@/components/esp32-3d-viewer"
-import { getESP323DData, hasESP323DVisualization, getESP32PlaceholderImages } from "@/lib/esp32-3d-models"
+import { getESP323DData, hasESP323DVisualization } from "@/lib/esp32-3d-models"
 import { ArticleSchema } from "@/components/seo/json-ld"
-
-type BoardData = typeof esp32Data.boards[0]
 
 export async function generateStaticParams() {
     return esp32Data.boards.map((board) => ({
@@ -56,9 +55,6 @@ export default async function ESP32BoardPage({ params }: { params: Promise<{ slu
     const hasVisualization = hasESP323DVisualization(board.slug)
 
     // Use provided images or fallback to placeholder
-    const componentImages = visualizationData.images.length > 0
-        ? visualizationData.images
-        : getESP32PlaceholderImages(board.name, board.category)
 
     return (
         <>
@@ -66,7 +62,7 @@ export default async function ESP32BoardPage({ params }: { params: Promise<{ slu
             <ArticleSchema
                 headline={board.name}
                 description={board.shortDesc}
-                url={`https://projectcraft.in/resources/esp32/${board.slug}`}
+                url={`${APP_CONFIG.url}/resources/esp32/${board.slug}`}
                 keywords={[board.category, 'ESP32', 'IoT', board.name, ...(board.useCases || []).slice(0, 3)]}
             />
 

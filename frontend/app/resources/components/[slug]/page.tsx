@@ -4,16 +4,12 @@ import { BottomNavigation } from "@/components/bottom-navigation"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
-import { ArrowLeft, Copy, ExternalLink, AlertTriangle } from "lucide-react"
+import { ArrowLeft, ExternalLink, AlertTriangle } from "lucide-react"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import componentsData from "@/data/resources/components-resources.json"
 import { Metadata } from "next"
 import { CodeSnippet } from "@/components/code-snippet"
-import { Components3DViewer } from "@/components/components-3d-viewer"
-import { getComponent3DData, hasComponentVisualization, getComponentPlaceholderImages } from "@/lib/components-3d-models"
-
-type ComponentData = typeof componentsData.components[0]
 
 export async function generateStaticParams() {
     return componentsData.components.map((component) => ({
@@ -47,15 +43,6 @@ export default async function ComponentDetailPage({ params }: { params: Promise<
         ? componentsData.components.filter((c) => component.relatedComponents?.includes(c.slug))
         : []
 
-    // Get 3D visualization data
-    const visualizationData = getComponent3DData(component.slug)
-    const hasVisualization = hasComponentVisualization(component.slug)
-    
-    // Use provided images or fallback to placeholder
-    const componentImages = visualizationData.images.length > 0 
-        ? visualizationData.images 
-        : getComponentPlaceholderImages(component.name, component.category)
-
     return (
         <>
             <Header />
@@ -78,7 +65,7 @@ export default async function ComponentDetailPage({ params }: { params: Promise<
                     </div>
                 </section>
 
-                {/* Hero with integrated 3D Visualizer */}
+                {/* Hero */}
                 <section className="border-b border-border bg-gradient-to-br from-amber-500/5 to-transparent">
                     <div className="container mx-auto px-6 sm:px-8 lg:px-12 xl:px-16 py-12 md:py-16">
                         <Button variant="ghost" asChild className="mb-6 touch-action-manipulation active:scale-[0.98]">
@@ -89,8 +76,7 @@ export default async function ComponentDetailPage({ params }: { params: Promise<
                         </Button>
 
                         <div className="flex flex-col lg:flex-row gap-8 items-start">
-                            {/* Left: Content */}
-                            <div className="flex-1 lg:max-w-2xl">
+                                                        <div className="flex-1 lg:max-w-2xl">
                                 <Badge className="mb-4 bg-amber-100 text-amber-700 dark:bg-amber-500/10 dark:text-amber-400 border-amber-200 dark:border-amber-500/20">
                                     {component.category}
                                 </Badge>
@@ -109,30 +95,10 @@ export default async function ComponentDetailPage({ params }: { params: Promise<
                                     </div>
                                 )}
                             </div>
-
-                            {/* Right: 3D Visualizer (Large Screens Only) */}
-                            {hasVisualization && (
-                                <div className="hidden lg:block lg:w-[450px] xl:w-[500px] shrink-0">
-                                    <Components3DViewer
-                                        componentName={component.name}
-                                        componentSlug={component.slug}
-                                        compact={true}
-                                    />
-                                </div>
-                            )}
                         </div>
                     </div>
                 </section>
 
-                {/* 3D Visualization (Mobile/Tablet - Below Hero) */}
-                {hasVisualization && (
-                    <div className="lg:hidden">
-                        <Components3DViewer
-                            componentName={component.name}
-                            componentSlug={component.slug}
-                        />
-                    </div>
-                )}
 
                 {/* Specifications */}
                 <section className="border-b border-border">

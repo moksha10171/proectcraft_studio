@@ -303,7 +303,7 @@ export function useAgentEngine(_systemPrompt?: string, options?: AgentEngineOpti
       });
       setStatus('error');
     }
-  }, [workspaceId, modelConfig, getContext, onToolResult, appendMessage, updateLastMessage]);
+  }, [workspaceId, modelConfig, getContext, onToolResult, options, appendMessage, updateLastMessage]);
 
   const clearHistory = useCallback(() => {
     setMessages([]);
@@ -312,7 +312,7 @@ export function useAgentEngine(_systemPrompt?: string, options?: AgentEngineOpti
     setStatus('idle');
     welcomeShownRef.current = false;
     void options?.onClearPersist?.();
-  }, [options?.onClearPersist]);
+  }, [options]);
 
   return {
     messages,

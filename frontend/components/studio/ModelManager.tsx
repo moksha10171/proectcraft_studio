@@ -2,9 +2,21 @@
 
 import React, { useState } from 'react';
 import {
-  Plus, Trash2, Check, Edit3, Key, Bot, ChevronDown,
-  Server, Sparkles, AlertCircle, Eye, EyeOff, Settings2,
-  GripVertical, Radio, Wifi, WifiOff, Loader2
+  Plus,
+  Trash2,
+  Check,
+  Key,
+  Bot,
+  ChevronDown,
+  Server,
+  AlertCircle,
+  Eye,
+  EyeOff,
+  Settings2,
+  GripVertical,
+  Wifi,
+  WifiOff,
+  Loader2,
 } from 'lucide-react';
 import type { ModelSection, AIProvider } from '@/lib/arduino-studio/agent-types';
 import {

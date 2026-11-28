@@ -3,8 +3,6 @@
 
 import { fetchWithTimeout, logError } from './fetch-utils'
 import type {
-  APICategory,
-  APIProject,
   CategoriesResponse,
   ProjectDetailResponse,
   ProjectListResponse,

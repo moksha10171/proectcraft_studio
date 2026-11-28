@@ -9,7 +9,7 @@ import { BottomNavigation } from "@/components/bottom-navigation"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Search, Clock, ArrowRight, ArrowLeft, Sparkles, TrendingUp, History, X, Zap, Star, Loader2, Download, Eye } from "lucide-react"
+import { Search, Clock, ArrowRight, ArrowLeft, Sparkles, TrendingUp, History, X, Zap, Star, Loader2 } from "lucide-react"
 import { generateBreadcrumbs } from "@/lib/metadata-utils"
 import { BreadcrumbSchema } from "@/components/seo/breadcrumb-schema"
 import { fetchProjects, fetchCategories, APIProject, APICategory } from "@/lib/projectcraft-api"
@@ -262,7 +262,7 @@ export default function SearchPage() {
         if (res.success) {
           setSearchResults(res.data)
         }
-      } catch (err) {
+      } catch {
         // Search failed - silently handle, user sees no results
       } finally {
         setIsSearching(false)
@@ -303,7 +303,7 @@ export default function SearchPage() {
   const quickCategories = categories.slice(0, 6)
 
   // Popular search suggestions
-  const popularSearches = ["Python", "React", "Machine Learning", "Arduino", "Web Development", "IoT"]
+  const popularSearches = ["Arduino", "Raspberry Pi", "LED", "Button", "Potentiometer"] // Terms the bundled catalog can answer.
 
   const breadcrumbs = generateBreadcrumbs('/search')
 
@@ -471,17 +471,7 @@ export default function SearchPage() {
                             <p className="text-sm text-muted-foreground line-clamp-2">
                               {project.shortDescription || project.description}
                             </p>
-                            <div className="flex items-center justify-between text-xs text-muted-foreground pt-2">
-                              <div className="flex items-center gap-3">
-                                <span className="flex items-center gap-1">
-                                  <Eye className="h-3.5 w-3.5" />
-                                  {project.viewCount.toLocaleString()}
-                                </span>
-                                <span className="flex items-center gap-1">
-                                  <Download className="h-3.5 w-3.5" />
-                                  {project.downloadCount.toLocaleString()}
-                                </span>
-                              </div>
+                            <div className="flex items-center justify-end text-xs text-muted-foreground pt-2">
                               <div className="text-primary font-medium flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                                 View
                                 <ArrowRight className="h-3.5 w-3.5" />

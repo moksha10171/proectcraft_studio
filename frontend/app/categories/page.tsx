@@ -1,10 +1,11 @@
+import { APP_CONFIG } from "@/lib/config"
 import type { Metadata } from "next"
 import { Header } from "@/components/header"
 import { Footer } from "@/components/footer"
 import { BottomNavigation } from "@/components/bottom-navigation"
 import { fetchCategories, fetchProjects, APICategory, APIProject } from "@/lib/projectcraft-api"
 import Link from "next/link"
-import { ArrowRight, FolderOpen, Loader2, RefreshCw } from "lucide-react"
+import { ArrowRight, FolderOpen, RefreshCw } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { BreadcrumbSchema } from "@/components/seo/breadcrumb-schema"
 import { generateBreadcrumbs } from "@/lib/metadata-utils"
@@ -21,7 +22,7 @@ export const metadata: Metadata = {
     "free programming resources"
   ],
   alternates: {
-    canonical: "https://projectcraft.in/categories",
+    canonical: `${APP_CONFIG.url}/categories`,
   },
 }
 

@@ -1,17 +1,18 @@
+import { APP_CONFIG } from "@/lib/config"
 import { Header } from "@/components/header"
 import { Footer } from "@/components/footer"
 import { BottomNavigation } from "@/components/bottom-navigation"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
-import { ArrowLeft, Copy, ExternalLink, Check } from "lucide-react"
+import { ArrowLeft, ExternalLink } from "lucide-react"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import arduinoData from "@/data/resources/arduino-resources.json"
 import { Metadata } from "next"
 import { CodeSnippet } from "@/components/code-snippet"
 import { Arduino3DViewer } from "@/components/arduino-3d-viewer"
-import { get3DData, has3DVisualization, getPlaceholderImages } from "@/lib/arduino-3d-models"
+import { get3DData, has3DVisualization } from "@/lib/arduino-3d-models"
 import { ArticleSchema } from "@/components/seo/json-ld"
 
 type ComponentData = typeof arduinoData.boards[0] | typeof arduinoData.components[0]
@@ -61,9 +62,6 @@ export default async function ArduinoComponentPage({ params }: { params: Promise
     const hasVisualization = has3DVisualization(component.slug)
 
     // Use provided images or fallback to placeholder
-    const componentImages = visualizationData.images.length > 0
-        ? visualizationData.images
-        : getPlaceholderImages(component.name, component.category)
 
     return (
         <>
@@ -71,7 +69,7 @@ export default async function ArduinoComponentPage({ params }: { params: Promise
             <ArticleSchema
                 headline={component.name}
                 description={component.shortDesc}
-                url={`https://projectcraft.in/resources/arduino/${component.slug}`}
+                url={`${APP_CONFIG.url}/resources/arduino/${component.slug}`}
                 keywords={[component.category, 'Arduino', component.name, ...(component.useCases || []).slice(0, 3)]}
             />
 

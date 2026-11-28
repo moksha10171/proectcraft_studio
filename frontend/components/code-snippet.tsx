@@ -1,11 +1,19 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Copy, Check, ChevronDown, ChevronUp } from 'lucide-react'
-import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter'
-import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism'
+import SyntaxHighlighter from 'react-syntax-highlighter/dist/esm/prism-light'
+import cpp from 'react-syntax-highlighter/dist/esm/languages/prism/cpp'
+import python from 'react-syntax-highlighter/dist/esm/languages/prism/python'
+import bash from 'react-syntax-highlighter/dist/esm/languages/prism/bash'
+import vscDarkPlus from 'react-syntax-highlighter/dist/esm/styles/prism/vsc-dark-plus'
+
+// Only the languages the hardware references use; anything else renders as plain text.
+SyntaxHighlighter.registerLanguage('cpp', cpp)
+SyntaxHighlighter.registerLanguage('python', python)
+SyntaxHighlighter.registerLanguage('bash', bash)
 
 interface CodeSnippetProps {
     code: string
@@ -27,11 +35,11 @@ export function CodeSnippet({
     const [copied, setCopied] = useState(false)
     const [isExpanded, setIsExpanded] = useState(true)
 
-    const handleCopy = () => {
+    const handleCopy = useCallback(() => {
         navigator.clipboard.writeText(code)
         setCopied(true)
         setTimeout(() => setCopied(false), 2000)
-    }
+    }, [code])
 
     // Keyboard shortcut for copy (Ctrl/Cmd + C when focused)
     useEffect(() => {
@@ -44,7 +52,7 @@ export function CodeSnippet({
         }
         window.addEventListener('keydown', handleKeyDown)
         return () => window.removeEventListener('keydown', handleKeyDown)
-    }, [code])
+    }, [handleCopy])
 
     return (
         <div className={`rounded-xl border border-border bg-card overflow-hidden code-snippet-wrapper ${className}`}>

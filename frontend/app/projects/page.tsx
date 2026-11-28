@@ -1,5 +1,6 @@
 "use client"
 
+import { APP_CONFIG } from "@/lib/config"
 import React, { useState, useMemo, useEffect } from "react"
 import { Header } from "@/components/header"
 import { Footer } from "@/components/footer"
@@ -8,8 +9,24 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { fetchProjects, fetchCategories, APIProject, APICategory } from "@/lib/projectcraft-api"
 import {
-  Filter, LayoutGrid, List, SlidersHorizontal, X, Check, RotateCcw, Loader2, RefreshCw,
-  WifiOff, Download, Eye, Star, Clock, ArrowRight, ExternalLink, Bot, Cloud, Cpu, Globe, BookOpen
+  Filter,
+  LayoutGrid,
+  List,
+  SlidersHorizontal,
+  X,
+  Check,
+  RotateCcw,
+  Loader2,
+  RefreshCw,
+  WifiOff,
+  Download,
+  Star,
+  ArrowRight,
+  Bot,
+  Cloud,
+  Cpu,
+  Globe,
+  BookOpen,
 } from "lucide-react"
 import Link from "next/link"
 import {
@@ -86,7 +103,7 @@ const APIProjectCard = React.memo(function APIProjectCard({ project }: { project
               type="project"
               itemId={project.slug}
               title={project.title}
-              url={`https://projectcraft.in/projects/${project.slug}`}
+              url={`${APP_CONFIG.url}/projects/${project.slug}`}
               variant="ghost"
               size="icon"
               className="h-8 w-8 rounded-lg bg-white/10 hover:bg-white/20 text-white"
@@ -115,14 +132,6 @@ const APIProjectCard = React.memo(function APIProjectCard({ project }: { project
 
         {/* Stats */}
         <div className="flex items-center gap-4 text-xs text-muted-foreground">
-          <div className="flex items-center gap-1">
-            <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{project.viewCount.toLocaleString()}</span>
-          </div>
-          <div className="flex items-center gap-1">
-            <Download className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{project.downloadCount.toLocaleString()}</span>
-          </div>
           {project.stats?.totalFiles !== undefined && project.stats.totalFiles > 0 && (
             <div className="flex items-center gap-1">
               <span>{project.stats.totalFiles} files</span>
@@ -224,7 +233,7 @@ export default function ProjectsPage() {
         ]
         setCategories(cats)
       }
-    } catch (err) {
+    } catch {
       // Error loading data - show user-friendly message
       setError('Unable to connect to server')
     } finally {

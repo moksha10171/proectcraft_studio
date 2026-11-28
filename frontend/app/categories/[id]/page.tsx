@@ -7,7 +7,7 @@ import { BottomNavigation } from "@/components/bottom-navigation"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { fetchProjects, fetchCategories, APIProject } from "@/lib/projectcraft-api"
-import { ChevronLeft, Download, Eye, Star, ArrowRight, ExternalLink } from "lucide-react"
+import { ChevronLeft, Download, Star, ArrowRight, ExternalLink } from "lucide-react"
 import { BreadcrumbSchema } from "@/components/seo/breadcrumb-schema"
 import { generateBreadcrumbs } from "@/lib/metadata-utils"
 
@@ -75,17 +75,6 @@ function CategoryProjectCard({ project, categoryIcon }: { project: APIProject, c
         <p className="text-sm text-muted-foreground line-clamp-2">
           {project.shortDescription || project.description}
         </p>
-
-        <div className="flex items-center gap-4 text-xs text-muted-foreground">
-          <div className="flex items-center gap-1">
-            <Eye className="h-3.5 w-3.5" />
-            <span>{project.viewCount.toLocaleString()}</span>
-          </div>
-          <div className="flex items-center gap-1">
-            <Download className="h-3.5 w-3.5" />
-            <span>{project.downloadCount.toLocaleString()}</span>
-          </div>
-        </div>
 
         {project.technologies && project.technologies.length > 0 && (
           <div className="flex flex-wrap gap-1.5">

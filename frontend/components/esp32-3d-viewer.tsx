@@ -13,7 +13,6 @@ interface ESP323DViewerProps {
 
 export function ESP323DViewer({
   componentName,
-  componentSlug,
   sketchfabId,
   compact = false
 }: ESP323DViewerProps) {

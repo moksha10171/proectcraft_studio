@@ -1,3 +1,4 @@
+import { APP_CONFIG } from "@/lib/config"
 import type React from "react"
 
 export interface BreadcrumbItem {
@@ -63,7 +64,7 @@ export function BreadcrumbSchema({ items }: BreadcrumbSchemaProps) {
 export function generateBreadcrumbs(
     pathname: string,
     labels: Record<string, string>,
-    baseUrl: string = "https://projectcraft.in"
+    baseUrl: string = APP_CONFIG.url
 ): BreadcrumbItem[] {
     const breadcrumbs: BreadcrumbItem[] = [
         {
