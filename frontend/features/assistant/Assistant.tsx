@@ -4,7 +4,7 @@ import { Bot, ArrowUp, Square, Settings2, X, Check, FileDiff, Loader2, AlertTria
 import { useAgentEngine, type ChatMessage, type ToolCallEntry } from '@/hooks/useAgentEngine'
 import type { ModelConfig } from '@/hooks/useAgentEngine'
 import type { ModelSection } from '@/lib/arduino-studio/agent-types'
-import ModelManager from '@/components/studio/ModelManager'
+import { ModelSettings } from './ModelSettings'
 import { useLocalStorage } from '@/hooks/useLocalStorage'
 import type { Project, Patch, Verification } from '../project/types'
 import { Markdown } from './Markdown'
@@ -16,6 +16,8 @@ const STARTERS = {
   debug: ['Why does my build fail?', 'Why is my LED not behaving as expected?'],
   modify: ['Make the LED blink twice per second', 'Print the button state only when it changes'],
 } as const
+
+const INTENT_LABELS = { explain: 'Explain', debug: 'Debug', modify: 'Modify' } as const
 
 const WELCOME = 'Ask about this experiment. **Explain** reads your project without changing it; **debug** and **modify** can draft edits, which I compile and wiring-check before you review them. Your files, builds and emulator work without AI.'
 
@@ -81,13 +83,13 @@ function Proposal({ patch, project, busy, onDecision, onError }: { patch: Patch;
   const stale = patch.baseRevision !== project.revision
   const changed = patch.after.files.filter(file => patch.before.files.find(f => f.name === file.name)?.content !== file.content)
   return <section className="proposal" aria-label="Proposed changes">
-    <h3><FileDiff size={16} />Proposed changes <small>{changed.length} {changed.length === 1 ? 'file' : 'files'} · from revision {patch.baseRevision}</small></h3>
+    <h3><FileDiff size={16} />Proposed Changes <small>{changed.length} {changed.length === 1 ? 'file' : 'files'} · from revision {patch.baseRevision}</small></h3>
     <VerificationBadges verification={patch.verification} />
     {patch.explanation && <details className="proposal-why"><summary>Explanation</summary><Markdown text={patch.explanation} /></details>}
     {changed.map(file => <FileDiffView key={file.name} name={file.name} before={patch.before.files.find(f => f.name === file.name)?.content} after={file.content} />)}
     {stale && <p className="proposal-stale">The project changed after this proposal was made. Reject it and ask again.</p>}
     <div className="proposal-actions">
-      <button className="primary" disabled={stale || busy} onClick={() => onDecision(patch, 'apply').catch(e => onError(e.message))}>Apply changes</button>
+      <button className="primary" disabled={stale || busy} onClick={() => onDecision(patch, 'apply').catch(e => onError(e.message))}>Apply Changes</button>
       <button onClick={() => onDecision(patch, 'reject').catch(e => onError(e.message))}>Reject</button>
     </div>
   </section>
@@ -117,26 +119,33 @@ export function Assistant({ project, patches, beforeSend, onPatch, onDecision, o
     } })
   const busy = ['thinking', 'streaming', 'calling_tool'].includes(agent.status)
   const scroll = useRef<HTMLDivElement>(null)
+  const composer = useRef<HTMLTextAreaElement>(null)
+  // Opening the drawer moves focus into it; closing returns focus to whatever opened it.
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null
+    composer.current?.focus()
+    return () => { if (opener?.isConnected) opener.focus() }
+  }, [])
   const pending = patches.filter(p => p.status === 'proposed')
   useEffect(() => { const el = scroll.current; if (el && el.scrollHeight - el.scrollTop - el.clientHeight < 160) el.scrollTop = el.scrollHeight }, [agent.messages, pending.length])
   const send = async () => {
     if (!input.trim() || busy) return
-    try { setError(''); await beforeSend(); const text = input; setInput(''); await agent.sendMessage(text) } catch (e) { setError(e instanceof Error ? e.message : 'Could not sync project') }
+    try { setError(''); await beforeSend(); const text = input.trim(); setInput(''); await agent.sendMessage(text) } catch (e) { setError(e instanceof Error ? e.message : 'Could not sync project') }
   }
-  return <aside className="assistant-drawer" aria-label="Project assistant">
-    <header><div><Bot size={18} /><strong>Project assistant</strong></div><button title="Configure AI providers" aria-label="Configure AI providers" onClick={() => setSettings(s => !s)}><Settings2 size={17} /></button><button aria-label="Close assistant" onClick={() => { agent.stopGeneration(); onClose() }}><X size={18} /></button></header>
-    {settings ? <div className="model-settings"><ModelManager models={models} onModelsChange={setModels} /></div> : <>
-      <div className="assistant-intents" role="group" aria-label="Assistant intent">{(['explain', 'debug', 'modify'] as const).map(value => <button aria-pressed={intent === value} key={value} disabled={busy} onClick={() => setIntent(value)}>{value}</button>)}</div>
+  return <aside className="assistant-drawer" aria-label="Project assistant" onKeyDown={event => { if (event.key === 'Escape' && !event.defaultPrevented) { agent.stopGeneration(); onClose() } }}>
+    <header><div><Bot size={18} /><strong>Project Assistant</strong></div><button type="button" className="icon-button" title="Configure AI Providers" aria-label="Configure AI Providers" aria-pressed={settings} onClick={() => setSettings(s => !s)}><Settings2 size={17} /></button><button type="button" className="icon-button" title="Close Assistant (Esc)" aria-label="Close Assistant" onClick={() => { agent.stopGeneration(); onClose() }}><X size={18} /></button></header>
+    {settings ? <ModelSettings models={models} onChange={setModels} /> : <>
+      <div className="assistant-intents" role="group" aria-label="Assistant intent">{(['explain', 'debug', 'modify'] as const).map(value => <button aria-pressed={intent === value} key={value} disabled={busy} onClick={() => setIntent(value)}>{INTENT_LABELS[value]}</button>)}</div>
       {agent.messages.length <= 1 && !busy && <div className="assistant-starters" role="group" aria-label="Suggested questions">{STARTERS[intent].map(text => <button type="button" key={text} onClick={() => setInput(text)}>{text}</button>)}</div>}
       <p className="assistant-context">{project.boardId.toUpperCase()} · revision {project.revision} · {active?.name || 'Server configuration / optional AI'}</p>
-      <div className="assistant-scroll" ref={scroll} aria-live="polite">{agent.messages.map(message => <Message key={message.id} message={message} />)}
+      <div className="assistant-scroll" ref={scroll} aria-live="polite" tabIndex={0} aria-label="Conversation">{agent.messages.map(message => <Message key={message.id} message={message} />)}
         {busy && agent.status === 'thinking' && <p className="assistant-working"><Loader2 size={12} className="spin" />Working…</p>}
         {pending.map(patch => <Proposal key={patch.id} patch={patch} project={project} busy={busy} onDecision={onDecision} onError={setError} />)}
       </div>
       {error && <p role="alert" className="error-note">{error}</p>}
       <form className="assistant-composer" onSubmit={event => { event.preventDefault(); void send() }}>
-        <label className="sr-only" htmlFor="assistant-input">Ask the project assistant</label><textarea id="assistant-input" value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void send() } }} placeholder={intent === 'explain' ? 'Explain why this pin needs a pull-up…' : intent === 'debug' ? 'Help me understand the build error…' : 'Describe the change you want…'} rows={3} />
-        <div><span>{intent === 'explain' ? 'Read-only' : 'Edits are drafted, checked, then reviewed by you'} · Ctrl+Enter sends</span>{busy ? <button type="button" aria-label="Stop assistant" onClick={agent.stopGeneration}><Square size={15} /></button> : <button className="primary" aria-label="Send message" disabled={!input.trim()}><ArrowUp size={17} /></button>}</div>
+        <label className="sr-only" htmlFor="assistant-input">Ask the project assistant</label><textarea ref={composer} id="assistant-input" maxLength={20_000} value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void send() } }} placeholder={intent === 'explain' ? 'Explain why this pin needs a pull-up…' : intent === 'debug' ? 'Help me understand the build error…' : 'Describe the change you want…'} rows={3} />
+        <div><span>{intent === 'explain' ? 'Read-only' : 'Edits are drafted, checked, then reviewed by you'} · Ctrl+Enter sends</span>{busy ? <button type="button" aria-label="Stop Assistant" onClick={agent.stopGeneration}><Square size={15} /></button> : <button className="primary" aria-label="Send Message" disabled={!input.trim()}><ArrowUp size={17} /></button>}</div>
       </form>
     </>}
   </aside>

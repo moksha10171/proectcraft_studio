@@ -77,7 +77,7 @@ export function Plotter({ events, timeUs }: { events: TraceEvent[]; timeUs: numb
         <svg width="14" height="8" aria-hidden="true"><line x1="0" y1="4" x2="14" y2="4" stroke={slot(name)} strokeWidth="2" strokeLinecap="round" /></svg>{name}<span className="plot-latest">{last?.values[name] !== undefined ? format(last.values[name]) : '—'}</span></button>)}</div>
       <div className="signal-controls" role="group" aria-label="Plot layout">
         <button type="button" aria-pressed={!shared} onClick={() => setShared(false)} title="One lane per series, each with its own scale"><Rows3 size={14} />Lanes</button>
-        <button type="button" aria-pressed={shared} onClick={() => setShared(true)} title="All series on one value axis"><Square size={14} />Shared axis</button>
+        <button type="button" aria-pressed={shared} onClick={() => setShared(true)} title="All series on one value axis"><Square size={14} />Shared Axis</button>
         <button type="button" className="signal-export" onClick={download} title="Download every parsed sample as CSV"><Download size={14} />CSV</button>
       </div>
     </div>
@@ -109,7 +109,7 @@ export function Plotter({ events, timeUs }: { events: TraceEvent[]; timeUs: numb
         </div>}
       </div>
     </div>
-    <details><summary>Table view · last {Math.min(100, plot.samples.length)} samples</summary><table><thead><tr><th scope="col">Simulation time</th>{plot.series.map(name => <th scope="col" key={name}>{name}</th>)}</tr></thead>
+    <details><summary>Table View · Last {Math.min(100, plot.samples.length)} Samples</summary><table><thead><tr><th scope="col">Simulation Time</th>{plot.series.map(name => <th scope="col" key={name}>{name}</th>)}</tr></thead>
       <tbody>{plot.samples.slice(-100).map((sample, i) => <tr key={i}><td>{formatTime(sample.timeUs)}</td>{plot.series.map(name => <td key={name}>{sample.values[name] !== undefined ? format(sample.values[name]) : ''}</td>)}</tr>)}</tbody></table></details>
   </div>
 }

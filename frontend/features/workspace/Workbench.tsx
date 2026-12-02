@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
-import { ArrowRight, Bot, Check, ChevronDown, CircuitBoard, Code2, Cpu, Download, FileCode2, FolderOpen, History, Loader2, Moon, Play, Plus, RotateCcw, Save, Square, Sun, Upload, X } from 'lucide-react'
+import { ArrowRight, Bot, Check, CircuitBoard, Code2, Cpu, Download, FolderOpen, History, Loader2, Moon, Play, Plus, RotateCcw, Save, Square, Sun, Upload, X } from 'lucide-react'
 import { useTheme } from 'next-themes'
 import type { OnMount } from '@monaco-editor/react'
 import { loader } from '@monaco-editor/react'
@@ -16,6 +16,10 @@ import { Signals } from '../execution/Signals'
 import { trackTiming, type Timing } from '../execution/pulses'
 import { CompareRuns } from '../execution/CompareRuns'
 import { Assistant } from '../assistant/Assistant'
+import { ResultsPanel } from './ResultsPanel'
+import { NewProjectDialog } from './NewProjectDialog'
+import { FileSection } from './FileSection'
+import { cleanName, nameError, typingName } from '@/lib/text'
 import './workbench.css'
 
 loader.config({ paths: { vs: '/monaco/vs' } })
@@ -44,19 +48,19 @@ export default function Workbench() {
   const [saveState, setSaveState] = useState('Saved'), [error, setError] = useState(''), [loading, setLoading] = useState(true)
   const [activeFile, setActiveFile] = useState('sketch.ino'), [runs, setRuns] = useState<Run[]>([]), [patches, setPatches] = useState<Patch[]>([])
   const [run, setRun] = useState<Run | null>(null), [building, setBuilding] = useState(false)
-  const [surface, setSurface] = useState<'code' | 'circuit'>('code'), [results, setResults] = useState('problems'), [assistant, setAssistant] = useState(false)
+  const [surface, setSurface] = useState<'code' | 'circuit' | 'results'>('code'), [results, setResults] = useState('problems'), [assistant, setAssistant] = useState(false)
   const [railOpen, setRailOpen] = useState(false)
   const [wiring, setWiring] = useState<WiringReport | null>(null), [wiringError, setWiringError] = useState('')
-  const [dialog, setDialog] = useState(false), [name, setName] = useState('Untitled experiment'), [target, setTarget] = useState<ProjectContent['boardId']>('uno'), [newTemplate, setNewTemplate] = useState('blink')
-  const [newFile, setNewFile] = useState(''), [fileActions, setFileActions] = useState(false)
+  const [dialog, setDialog] = useState(false)
+  const [nameEdit, setNameEdit] = useState<string | null>(null) // Text in the header field while it is being edited.
   const [running, setRunning] = useState(false), [events, setEvents] = useState<TraceEvent[]>([]), [timeUs, setTimeUs] = useState(0), [states, setStates] = useState<Record<string, number>>({}), [levels, setLevels] = useState<Record<string, number>>({}), [dropped, setDropped] = useState(0), [notice, setNotice] = useState(''), [timing, setTiming] = useState<Timing>({}), timingRef = useRef<Timing>({})
   const worker = useRef<Worker | null>(null), trace = useRef<TraceEvent[]>([]), clock = useRef(0), lost = useRef(0), executing = useRef<{ projectId: string; buildId: string } | null>(null)
   const pressed = useRef(new Set<string>())
   const [pots, setPots] = useState<Record<string, number>>({}), potsRef = useRef<Record<string, number>>({})
   const editorRef = useRef<editor.IStandaloneCodeEditor | null>(null), monacoRef = useRef<Parameters<OnMount>[1] | null>(null)
   const importInput = useRef<HTMLInputElement>(null)
-  const dialogRef = useRef<HTMLDialogElement>(null)
   const currentFile = draft?.files.find(f => f.name === activeFile) || draft?.files[0]
+  const nameProblem = nameEdit === null ? null : nameError(nameEdit, 'Project name')
   const board = boards.find(b => b.id === draft?.boardId)
   const dirty = !!project && !!draft && JSON.stringify(contentOf(project)) !== JSON.stringify(draft)
   const stale = !!run && (dirty || run.sourceRevision !== project?.revision || run.origin === 'imported')
@@ -88,13 +92,13 @@ export default function Workbench() {
   const activate = useCallback(async (next: Project, keepDialog = false) => {
     await stop()
     projectRef.current = next; draftRef.current = contentOf(next)
-    setProject(next); setDraft(contentOf(next)); setActiveFile(next.files[0].name); setRun(null); setEvents([]); setTimeUs(0); setStates({}); setLevels({}); potsRef.current = {}; setPots({}); setSaveState('Saved'); setError(''); if (!keepDialog) setDialog(false); setAssistant(false); setRailOpen(false)
+    setProject(next); setDraft(contentOf(next)); setActiveFile(next.files[0].name); setRun(null); setEvents([]); setTimeUs(0); setStates({}); setLevels({}); potsRef.current = {}; setPots({}); setSaveState('Saved'); setError(''); setNameEdit(null); if (!keepDialog) setDialog(false); setAssistant(false); setRailOpen(false)
     const cached = cache.get(`projectcraft:draft:${next.id}`)
     if (cached) {
       try {
         const recovery = JSON.parse(cached)
         if (recovery.baseRevision === next.revision && recovery.content?.files?.length) {
-          draftRef.current = recovery.content; setDraft(recovery.content); setSaveState('Recovered local draft')
+          draftRef.current = recovery.content; setDraft(recovery.content); setSaveState('Recovered Local Draft')
         } else if (recovery.baseRevision) setError('A local draft from an earlier revision exists. Export the local draft before discarding it.')
       } catch { /* Ignore malformed browser cache, preserve server project. */ }
     }
@@ -136,8 +140,12 @@ export default function Workbench() {
         try {
           const saved: Project = await request<Project>(`/projects/${previous.id}`, { method: 'PUT', body: JSON.stringify({ baseRevision: previous.revision, content }) })
           projectRef.current = saved; setProject(saved); setProjects(list => list.map(p => p.id === saved.id ? saved : p)); setSaveState('Saved')
-          if (JSON.stringify(draftRef.current) === JSON.stringify(content)) cache.remove(`projectcraft:draft:${saved.id}`)
-        } catch (e) { setSaveState('Not saved'); throw e }
+          if (JSON.stringify(draftRef.current) === JSON.stringify(content)) {
+            cache.remove(`projectcraft:draft:${saved.id}`)
+            // The server may normalise values (extra spaces in names); adopt its copy so the editor and server agree.
+            draftRef.current = contentOf(saved); setDraft(contentOf(saved))
+          }
+        } catch (e) { setSaveState('Not Saved'); throw e }
       }
       return projectRef.current!
     })()
@@ -146,7 +154,9 @@ export default function Workbench() {
   }, [])
 
   const change = useCallback((next: ProjectContent) => {
-    if (worker.current) void stop()
+    // Renaming or writing notes must not interrupt a running simulation; changing what runs must.
+    const previous = draftRef.current
+    if (worker.current && (!previous || previous.files !== next.files || previous.circuit !== next.circuit || previous.boardId !== next.boardId)) void stop()
     draftRef.current = next; setDraft(next); setSaveState('Unsaved')
     if (projectRef.current) cache.set(`projectcraft:draft:${projectRef.current.id}`, JSON.stringify({ baseRevision: projectRef.current.revision, content: next }))
   }, [stop])
@@ -168,7 +178,7 @@ export default function Workbench() {
       setBuilding(true); setError(''); await stop()
       const saved = await persist()
       const result = await request<Run>(`/projects/${saved.id}/build`, { method: 'POST', body: JSON.stringify({ revision: saved.revision }) })
-      if (projectRef.current?.id === saved.id) { setRun(result); setResults(result.valid ? 'output' : 'problems'); await refreshRecords(saved.id) }
+      if (projectRef.current?.id === saved.id) { setRun(result); setResults(result.valid ? 'output' : 'problems'); if (!result.valid) setSurface('results'); await refreshRecords(saved.id) }
     } catch (e) { setError(e instanceof Error ? e.message : 'Build failed') }
     finally { setBuilding(false) }
   }, [building, stop, persist, refreshRecords])
@@ -179,6 +189,7 @@ export default function Workbench() {
     if (!activeBuild || !run || !project || !draft || !simulated || (draft.boardId === 'uno' && !run.artifact)) return
     setError(''); trace.current = []; clock.current = 0; lost.current = 0; pressed.current.clear()
     setEvents([]); setDropped(0); setTimeUs(0); setStates({}); setLevels({}); timingRef.current = {}; setTiming({}); setResults('signals')
+    if (surface === 'code') setSurface('circuit') // On a phone, show the parts that are about to change.
     const instance = new Worker(new URL('../execution/sim.worker.ts', import.meta.url), { type: 'module' })
     worker.current = instance; executing.current = { projectId: project.id, buildId: run.id }; setRunning(true)
     instance.onmessage = ({ data }) => {
@@ -208,10 +219,6 @@ export default function Workbench() {
     for (const [channel, volts] of Object.entries(analogInputs(draftRef.current.circuit, potsRef.current))) worker.current?.postMessage({ type: 'analog', channel: Number(channel), volts })
   }
 
-  useEffect(() => {
-    if (dialog && dialogRef.current && !dialogRef.current.open) dialogRef.current.showModal()
-  }, [dialog])
-
   const downloadDraft = () => {
     if (!projectRef.current || !draftRef.current) return
     const raw = cache.get(`projectcraft:draft:${projectRef.current.id}`)
@@ -219,13 +226,10 @@ export default function Workbench() {
     const url = URL.createObjectURL(new Blob([JSON.stringify({ format: 'projectcraft-experiment', schemaVersion: 1, project: recovered, runs: [] }, null, 2)], { type: 'application/json' }))
     const a = document.createElement('a'); a.href = url; a.download = 'recovered-draft.projectcraft.json'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
-  const create = async (event: React.FormEvent) => {
-    event.preventDefault()
-    try {
-      if (projectRef.current) await persist()
-      const next = await request<Project>('/projects', { method: 'POST', body: JSON.stringify({ name, boardId: target, template: newTemplate }) })
-      setProjects(list => [...list, next]); await activate(next)
-    } catch (e) { setError(e instanceof Error ? e.message : 'Could not create project') }
+  const create = async (input: { name: string; boardId: ProjectContent['boardId']; template: string }) => {
+    if (projectRef.current) await persist()
+    const next = await request<Project>('/projects', { method: 'POST', body: JSON.stringify(input) })
+    setProjects(list => [...list, next]); await activate(next)
   }
   const importFile = async (file: File) => {
     try {
@@ -236,7 +240,7 @@ export default function Workbench() {
       if (file.name.endsWith('.json')) next = await request<Project>('/import', { method: 'POST', body: raw })
       else {
         if (!/\.(ino|py)$/.test(file.name)) throw new Error('Import an experiment JSON bundle, .ino sketch or .py file')
-        const initial = await request<Project>('/projects', { method: 'POST', body: JSON.stringify({ name: file.name.replace(/\.[^.]+$/, ''), boardId: file.name.endsWith('.py') ? 'pi4' : 'uno', template: 'empty' }) })
+        const initial = await request<Project>('/projects', { method: 'POST', body: JSON.stringify({ name: cleanName(file.name.replace(/\.[^.]+$/, '')).slice(0, 100) || 'Imported Project', boardId: file.name.endsWith('.py') ? 'pi4' : 'uno', template: 'empty' }) })
         next = await request<Project>(`/projects/${initial.id}`, { method: 'PUT', body: JSON.stringify({ baseRevision: initial.revision, content: { ...contentOf(initial), files: [{ name: file.name, content: raw, type: 'code' }] } }) })
       }
       setProjects(list => [...list, next]); await activate(next)
@@ -273,68 +277,75 @@ export default function Workbench() {
     window.addEventListener('keydown', handler); return () => window.removeEventListener('keydown', handler)
   }, [persist, build])
 
+  // On narrow screens the project rail is a drawer: move focus into it, and let Escape close it.
+  useEffect(() => {
+    if (!railOpen) return
+    const opener = document.activeElement as HTMLElement | null
+    document.querySelector<HTMLElement>('#project-navigation button')?.focus()
+    const close = (event: KeyboardEvent) => { if (event.key === 'Escape') setRailOpen(false) }
+    window.addEventListener('keydown', close)
+    return () => { window.removeEventListener('keydown', close); if (opener?.isConnected) opener.focus() }
+  }, [railOpen])
+
   return <div className="workbench" data-theme={resolvedTheme === 'light' ? 'light' : 'dark'}>
     <a className="wb-skip" href="#workbench-editor">Skip to code editor</a>
-    <header className="workbench-header"><button className="mobile-project-menu" aria-label="Open workspace navigation" aria-expanded={railOpen} aria-controls="project-navigation" onClick={() => setRailOpen(!railOpen)}><FolderOpen size={17} /></button><Link href="/" className="workbench-brand"><span><CircuitBoard size={21} /></span><strong>ProjectCraft</strong><span className="brand-sub">STUDIO</span></Link>
+    <header className="workbench-header"><button type="button" className="mobile-project-menu" aria-label="Open Workspace Navigation" aria-expanded={railOpen} aria-controls="project-navigation" onClick={() => setRailOpen(!railOpen)}><FolderOpen size={17} /></button><Link href="/" className="workbench-brand"><span><CircuitBoard size={21} /></span><strong>ProjectCraft</strong><span className="brand-sub">STUDIO</span></Link>
       <span className="header-divider" />
-      <label className="project-name"><span className="sr-only">Project name</span><input aria-label="Project name" value={draft?.name || 'Your workbench'} disabled={!draft} onChange={e => draft && change({ ...draft, name: e.target.value })} /></label>
+      <div className="project-name"><input aria-label="Project name" placeholder="Your Workbench" maxLength={100} spellCheck={false} value={nameEdit ?? draft?.name ?? ''} disabled={!draft} aria-invalid={!!nameProblem} aria-describedby={nameProblem ? 'project-name-error' : undefined}
+        onChange={e => { const typed = typingName(e.target.value); setNameEdit(typed); if (draftRef.current && !nameError(typed, 'Project name')) change({ ...draftRef.current, name: cleanName(typed) }) }}
+        onBlur={() => setNameEdit(null)}
+        onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') setNameEdit(null) }} />
+        {nameProblem && <span id="project-name-error" role="alert" className="field-error">{nameProblem}</span>}</div>
       <span className={`save-status ${dirty ? 'dirty' : ''}`}><span />{saveState}</span>
-      <div className="header-actions"><button className="icon-button" aria-label="Toggle color theme" onClick={() => setTheme(resolvedTheme === 'light' ? 'dark' : 'light')}>{resolvedTheme === 'light' ? <Moon size={17} /> : <Sun size={17} />}</button><button onClick={exportProject} disabled={!project} aria-label="Export" title="Export project and run records"><Download size={16} /><span>Export</span></button><button aria-label="Assistant" aria-pressed={assistant} onClick={() => { if (!assistant && project) void refreshRecords(project.id); setAssistant(!assistant) }} disabled={!project}><Bot size={16} /><span>Assistant</span></button></div>
+      <div className="header-actions"><button className="icon-button" aria-label="Toggle Color Theme" title="Toggle Color Theme" onClick={() => setTheme(resolvedTheme === 'light' ? 'dark' : 'light')}>{resolvedTheme === 'light' ? <Moon size={17} /> : <Sun size={17} />}</button><button onClick={exportProject} disabled={!project} aria-label="Export" title="Export the project and its run records"><Download size={16} /><span>Export</span></button><button aria-label="Assistant" aria-pressed={assistant} onClick={() => { if (!assistant && project) void refreshRecords(project.id); setAssistant(!assistant) }} disabled={!project} title="Project Assistant"><Bot size={16} /><span>Assistant</span></button></div>
     </header>
     {notice && <div role="status" className="workbench-notice">{notice}</div>}
-    {error && <div role="alert" className="workbench-error"><span>{error}</span><button onClick={() => project ? void persist().then(() => setError('')).catch(e => setError(e.message)) : void load()}>{project ? 'Retry save' : 'Retry connection'}</button><button onClick={downloadDraft} disabled={!project}>Export local draft</button><button aria-label="Dismiss message" onClick={() => setError('')}><X size={14} /></button></div>}
+    {error && <div role="alert" className="workbench-error"><span>{error}</span><button onClick={() => project ? void persist().then(() => setError('')).catch(e => setError(e.message)) : void load()}>{project ? 'Retry Save' : 'Retry Connection'}</button>{project && <button onClick={downloadDraft}>Export Local Draft</button>}<button className="icon-button" aria-label="Dismiss Message" onClick={() => setError('')}><X size={14} /></button></div>}
     <div className="workbench-body">
-      <aside id="project-navigation" className={`project-rail ${railOpen ? 'is-open' : ''}`}><button className="mobile-close-rail" aria-label="Close workspace navigation" onClick={() => setRailOpen(false)}><X size={17} /></button><div className="rail-section"><div className="rail-heading"><span>WORKSPACE</span><button aria-label="New project" onClick={() => setDialog(true)}><Plus size={16} /></button></div>
-        <label className="sr-only" htmlFor="project-switcher">Open project</label><select id="project-switcher" value={project?.id || ''} onChange={async e => { try { await persist(); const selected = await request<Project>(`/projects/${e.target.value}`); await activate(selected) } catch (err) { setError(err instanceof Error ? err.message : 'Could not open project') } }}>{!project && <option value="">Open a project</option>}{projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
-      </div>
-      <div className="rail-section file-section"><div className="rail-heading"><span>FILES</span><button aria-label="File actions" onClick={() => setFileActions(!fileActions)}><Plus size={16} /></button></div>
-        {draft?.files.map(file => <button key={file.name} className={`file-item ${currentFile?.name === file.name ? 'active' : ''}`} onClick={() => setActiveFile(file.name)}><FileCode2 size={15} /><span>{file.name}</span></button>)}
-        {fileActions && draft && currentFile && <div className="file-actions"><button onClick={() => {
-          if (!/^[A-Za-z0-9_.-]+$/.test(newFile) || ['.', '..'].includes(newFile) || draft.files.some(f => f.name === newFile)) { setError('Enter a new, unique name in the file name field.'); return }
-          change({ ...draft, files: draft.files.map(f => f.name === currentFile.name ? { ...f, name: newFile } : f) }); setActiveFile(newFile); setNewFile(''); setFileActions(false)
-        }}>Rename selected</button><button disabled={draft.files.length < 2} onClick={() => { change({ ...draft, files: draft.files.filter(f => f.name !== currentFile.name) }); setActiveFile(draft.files.find(f => f.name !== currentFile.name)!.name); setFileActions(false) }}>Delete selected</button></div>}
-        {fileActions && draft && <form className="file-form" onSubmit={e => { e.preventDefault(); if (!newFile || draft.files.some(f => f.name === newFile)) return; change({ ...draft, files: [...draft.files, { name: newFile, content: '', type: /\.(md|txt)$/.test(newFile) ? 'doc' : 'code' }] }); setActiveFile(newFile); setNewFile(''); setFileActions(false) }}><input aria-label="New file name" placeholder="helper.h" value={newFile} onChange={e => setNewFile(e.target.value)} required pattern="[A-Za-z0-9_.-]+" /><button>Add file</button></form>}
-      </div>
-      <div className="rail-section"><div className="rail-heading"><span>EXPERIMENTS</span><History size={14} /></div><button className="rail-action" onClick={() => setResults('runs')}><History size={15} />Run history<span className="count">{runs.length}</span></button><button className="rail-action" onClick={() => importInput.current?.click()}><Upload size={15} />Import project</button><button className="rail-action" onClick={() => setDialog(true)}><Plus size={15} />New experiment</button></div>
-      <div className="rail-footer"><span className="status-dot" />LOCAL WORKSPACE<p>Your files. Your tools.<br />AI is always optional.</p><a href="https://github.com/moksha10171/proectcraft_studio" target="_blank" rel="noreferrer">Source & setup ↗</a></div></aside>
-      {railOpen && <button className="mobile-rail-backdrop" aria-label="Close workspace navigation backdrop" onClick={() => setRailOpen(false)} />}<main className="workbench-main">
-        <div className="workbench-toolbar"><div className="board-picker"><Cpu size={16} /><label className="sr-only" htmlFor="board-profile">Board profile</label><select id="board-profile" value={draft?.boardId || 'uno'} disabled={!draft || running} onChange={e => {
+      <aside id="project-navigation" aria-label="Workspace" className={`project-rail ${railOpen ? 'is-open' : ''}`}><button type="button" className="mobile-close-rail icon-button" aria-label="Close Workspace Navigation" onClick={() => setRailOpen(false)}><X size={17} /></button>
+        <div className="rail-section"><div className="rail-heading"><span>Project</span></div>
+          <label className="sr-only" htmlFor="project-switcher">Open Project</label><select id="project-switcher" value={project?.id || ''} onChange={async e => { try { await persist(); const selected = await request<Project>(`/projects/${e.target.value}`); await activate(selected) } catch (err) { setError(err instanceof Error ? err.message : 'Could not open project') } }}>{!project && <option value="">Open a Project</option>}{projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+          <button type="button" className="rail-action" onClick={() => { setRailOpen(false); setDialog(true) }}><Plus size={15} />New Project</button>
+          <button type="button" className="rail-action" onClick={() => importInput.current?.click()}><Upload size={15} />Import Project</button>
+          <button type="button" className="rail-action" disabled={!project} onClick={() => { setRailOpen(false); setResults('runs'); setSurface('results') }}><History size={15} />Run History<span className="count">{runs.length}</span></button>
+        </div>
+        <FileSection key={project?.id} draft={draft} activeFile={currentFile?.name} onOpen={name => { setActiveFile(name); setSurface('code'); setRailOpen(false) }} onChange={(files, active) => { if (draftRef.current) { change({ ...draftRef.current, files }); setActiveFile(active) } }} />
+        <div className="rail-footer"><span className="eyebrow"><span className="status-dot" />Local Workspace</span><p>Your files and your tools.<br />AI is always optional.</p><a href="https://github.com/moksha10171/proectcraft_studio" target="_blank" rel="noreferrer">Source and Setup ↗</a></div></aside>
+      {railOpen && <button className="mobile-rail-backdrop" aria-label="Dismiss Workspace Navigation" tabIndex={-1} onClick={() => setRailOpen(false)} />}<main className="workbench-main">
+        <div className="workbench-toolbar"><div className="board-picker"><Cpu size={16} /><label className="sr-only" htmlFor="board-profile">Board Profile</label><select id="board-profile" value={draft?.boardId || 'uno'} disabled={!draft || running} onChange={e => {
         if (!draft) return
         const nextBoard = boards.find(b => b.id === e.target.value)!
         const unknown = draft.circuit.nets.flatMap(n => n.terminals).filter(t => t.startsWith('board:') && !nextBoard.pins.includes(t.slice(6)))
         if (unknown.length) { setError(`Remove incompatible connections first: ${unknown.join(', ')}`); return }
         change({ ...draft, boardId: nextBoard.id, coreVersion: nextBoard.id === 'pi4' ? null : draft.coreVersion || '1.8.8' })
-      }}>{boards.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select><ChevronDown size={13} /></div><span className="target-capability">{board?.fqbn || 'Python syntax check'}</span><div className="build-controls"><button className="quiet-button" onClick={undo} disabled={!project || project.revision < 2 || running} title="Restore the previous revision"><RotateCcw size={15} /><span>Undo</span></button><button className="build-button" onClick={build} disabled={!project || building}>{building ? <Loader2 className="spin" size={15} /> : <Check size={16} />}{building ? 'Building…' : draft?.boardId === 'pi4' ? 'Check syntax' : 'Build'}</button><button className="primary" disabled={!running && (!activeBuild || !simulated)} onClick={() => void start()} title={!simulated ? 'Only the Arduino Uno and Raspberry Pi Python are simulated; other targets compile only' : !activeBuild ? (draft?.boardId === 'pi4' ? 'Check the syntax of the current revision before running' : 'Build the current revision before running') : draft?.boardId === 'pi4' ? 'Run the script in the Python GPIO simulation' : 'Execute compiled firmware in AVR8js'}>{running ? <Square size={14} /> : <Play size={14} />}{running ? 'Stop' : 'Run'}</button></div></div>
-        <nav className="mobile-surfaces" aria-label="Work surface"><button aria-current={surface === 'code'} onClick={() => setSurface('code')}><Code2 size={15} />Code</button><button aria-current={surface === 'circuit'} onClick={() => setSurface('circuit')}><CircuitBoard size={15} />Circuit</button><button onClick={() => setResults('signals')}>Results</button></nav>
-        {loading ? <div className="workbench-empty"><Loader2 className="spin" />Opening your local workspace…</div> : !draft ? <div className="workbench-empty"><div className="welcome-mark"><CircuitBoard size={40} /></div><span className="eyebrow">A WORKBENCH FOR CURIOUS MINDS</span><h1>Build something.<br />Understand how it works.</h1><p>Code, connect and inspect real firmware.<br />Start with an example. No AI key required.</p><button className="primary" onClick={() => setDialog(true)}>Create an experiment<ArrowRight size={16} /></button></div> : <>
+      }}>{boards.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select></div><span className="target-capability">{board?.fqbn || 'Python syntax check'}</span><div className="build-controls"><button className="quiet-button" aria-label="Undo" onClick={undo} disabled={!project || project.revision < 2 || running} title="Restore the previous revision"><RotateCcw size={15} /><span>Undo</span></button><button className="build-button" onClick={build} disabled={!project || building}>{building ? <Loader2 className="spin" size={15} /> : <Check size={16} />}{building ? 'Building…' : draft?.boardId === 'pi4' ? 'Check Syntax' : 'Build'}</button><button className="primary" disabled={!running && (!activeBuild || !simulated)} onClick={() => void start()} title={!simulated ? 'Only the Arduino Uno and Raspberry Pi Python are simulated; other targets compile only' : !activeBuild ? (draft?.boardId === 'pi4' ? 'Check the syntax of the current revision before running' : 'Build the current revision before running') : draft?.boardId === 'pi4' ? 'Run the script in the Python GPIO simulation' : 'Execute compiled firmware in AVR8js'}>{running ? <Square size={14} /> : <Play size={14} />}{running ? 'Stop' : 'Run'}</button></div></div>
+        <div className="mobile-surfaces" role="tablist" aria-label="Work Surface">{([['code', 'Code', Code2], ['circuit', 'Circuit', CircuitBoard], ['results', 'Results', History]] as const).map(([id, label, Icon]) => <button key={id} type="button" role="tab" aria-selected={surface === id} onClick={() => setSurface(id)}><Icon size={15} />{label}</button>)}</div>
+        {loading ? <div className="workbench-empty"><Loader2 className="spin" />Opening your local workspace…</div> : !draft ? <div className="workbench-empty"><div className="welcome-mark"><CircuitBoard size={40} /></div><span className="eyebrow">A Workbench for Curious Minds</span><h1>Build Something.<br />Understand How It Works.</h1><p>Code, connect and inspect real firmware.<br />Start from a template. No AI key required.</p><button className="primary" onClick={() => setDialog(true)}>Create a Project<ArrowRight size={16} /></button></div> : <>
           <div className={`work-surfaces surface-${surface}`}>
-            <section className="code-surface" id="workbench-editor" aria-label="Code editor"><div className="surface-title"><span><Code2 size={15} />{currentFile?.name}</span><span>{currentFile?.name.endsWith('.py') ? 'Python' : 'Arduino C++'}<span className="muted"> · rev {project?.revision}</span></span></div>
+            <section className="code-surface" id="workbench-editor" aria-label="Code Editor" tabIndex={-1}><div className="surface-title"><span><Code2 size={15} />{currentFile?.name}</span><span>{currentFile?.name.endsWith('.py') ? 'Python' : 'Arduino C++'} · Revision {project?.revision}</span></div>
               <div className="monaco-wrap"><Editor height="100%" path={`${project?.id}/${currentFile?.name}`} value={currentFile?.content || ''} language={currentFile?.name.endsWith('.py') ? 'python' : currentFile?.name.endsWith('.md') ? 'markdown' : 'cpp'} theme={resolvedTheme === 'light' ? 'vs' : 'vs-dark'} onChange={value => currentFile && change({ ...draft, files: draft.files.map(f => f.name === currentFile.name ? { ...f, content: value || '' } : f) })} onMount={(instance, monaco) => { editorRef.current = instance; monacoRef.current = monaco }} options={{ fontSize: 13, lineHeight: 23, minimap: { enabled: false }, padding: { top: 18 }, scrollBeyondLastLine: false, automaticLayout: true, wordWrap: 'on', fontFamily: 'ui-monospace, SFMono-Regular, Consolas, monospace' }} /></div>
-              <div className="editor-footer"><span>{currentFile?.content.split('\n').length || 0} lines</span><span>UTF-8</span><button onClick={() => void persist().catch(e => setError(e.message))}><Save size={12} />{saveState}</button></div>
+              <div className="editor-footer"><span>{currentFile?.content.split('\n').length || 0} lines</span><span>UTF-8</span><span className="editor-hint">Ctrl + M lets Tab leave the editor</span><button title="Save now (Ctrl/⌘ + S)" onClick={() => void persist().catch(e => setError(e.message))}><Save size={12} />{saveState}</button></div>
             </section>
-            <section className="circuit-surface" aria-label="Circuit"><div className="surface-title"><span><CircuitBoard size={15} />Circuit</span><span className={running ? 'execution-label' : 'muted'}>{running ? '● EMULATED' : 'TERMINAL VIEW'}</span></div>{board && <CircuitCanvas circuit={draft.circuit} board={board} states={states} levels={levels} timing={timing} timeUs={timeUs} running={running} onButton={button} positions={pots} onPot={pot} onChange={circuit => change({ ...draft, circuit })} />}</section>
+            <section className="circuit-surface" aria-label="Circuit"><div className="surface-title"><span><CircuitBoard size={15} />Circuit</span><span className={running ? 'execution-label' : 'muted'}>{running ? '● Simulating' : 'Terminal View'}</span></div>{board && <CircuitCanvas circuit={draft.circuit} board={board} states={states} levels={levels} timing={timing} timeUs={timeUs} running={running} onButton={button} positions={pots} onPot={pot} onChange={circuit => change({ ...draft, circuit })} />}</section>
           </div>
-          <section className="results-panel" aria-label="Experiment results"><nav aria-label="Result views">{['problems', 'output', 'serial', 'plotter', 'signals', 'runs', 'compare', 'wiring', 'notes'].map(tab => <button aria-current={results === tab} onClick={() => setResults(tab)} key={tab}>{tab === 'output' ? 'Build output' : tab === 'runs' ? 'Run history' : tab === 'wiring' ? 'Wiring check' : tab}{tab === 'problems' && !!run?.diagnostics.length && <span className="count">{run.diagnostics.length}</span>}{tab === 'wiring' && !!wiring?.findings.filter(f => f.severity !== 'info').length && <span className="count">{wiring.findings.filter(f => f.severity !== 'info').length}</span>}</button>)}<span className={`run-status ${stale ? 'stale' : run?.valid ? 'passed' : ''}`}>{stale ? 'Source changed · rebuild required' : run ? `${run.status} · ${run.engine}` : 'No checks run yet'}</span></nav>
-            <div className="result-content">
-              {results === 'problems' && (run?.diagnostics.length ? run.diagnostics.map((d, i) => <button className="diagnostic" key={i} onClick={() => jump(d.file, d.line, d.column)}><span className={`severity ${d.severity}`}>{d.severity}</span><span>{d.message}</span>{d.file && <code>{d.file}:{d.line}</code>}</button>) : <p className="empty-result">{run?.valid ? stale ? `Showing a saved result from revision ${run.sourceRevision}. Rebuild to check the current source.` : 'This revision passed its compiler check.' : 'Build your project to see compiler diagnostics. Click a problem to jump to its source.'}</p>)}
-              {results === 'output' && <pre className="build-output">{run ? `Run ${run.id}\nRevision ${run.sourceRevision} · ${run.boardId} · ${run.durationMs} ms\n\n${run.output}` : 'No build output. Start with Build; AI is not required.'}</pre>}
+          <ResultsPanel tab={results} onTab={setResults} counts={{ problems: run?.diagnostics.length || 0, wiring: wiring?.findings.filter(f => f.severity !== 'info').length || 0 }}
+            status={stale ? 'Source changed · rebuild required' : run ? `${run.status} · ${run.engine}` : 'No checks run yet'} statusTone={stale ? 'stale' : run?.valid ? 'passed' : ''}>
+              {results === 'problems' && (run?.diagnostics.length ? run.diagnostics.map((d, i) => <button className="diagnostic" key={i} onClick={() => jump(d.file, d.line, d.column)}><span className={`severity ${d.severity}`}>{d.severity}</span><span>{d.message}</span>{d.file && <code>{d.file}:{d.line}</code>}</button>) : <p className="empty-result">{run?.valid ? stale ? `Showing a saved result from revision ${run.sourceRevision}. Rebuild to check the current source.` : 'This revision passed its compiler check.' : 'Build your project to see compiler diagnostics. Select a problem to jump to its source.'}</p>)}
+              {results === 'output' && <pre className="build-output">{run ? `Run ${run.id}\nRevision ${run.sourceRevision} · ${run.boardId} · ${run.durationMs} ms\n\n${run.output}` : 'No build output yet. Start with Build; AI is not required.'}</pre>}
               {results === 'plotter' && <Plotter events={events} timeUs={timeUs} />}
-              {results === 'serial' && <><div className="result-caption">{events.length ? 'AVR USART output · simulated time' : 'No serial capture yet. Build and run an Uno sketch using Serial.print().'}</div><pre className="serial-output">{events.filter(e => e.serial).map(e => e.serial).join('')}</pre></>}
+              {results === 'serial' && <><div className="result-caption">{events.some(e => e.serial) ? 'Serial output · simulated time' : draft.boardId === 'pi4' ? 'No output yet. Run a script that calls print().' : 'No serial output yet. Build and run a sketch that calls Serial.print().'}</div><pre className="serial-output">{events.filter(e => e.serial).map(e => e.serial).join('')}</pre></>}
               {results === 'signals' && <Signals events={events} timeUs={timeUs} dropped={dropped} />}
-              {results === 'runs' && <div className="run-list">{!runs.length && <p className="empty-result">Every build and saved capture will appear here with its source revision.</p>}{runs.map(item => <button key={item.id} onClick={() => { setRun(item); if (item.trace) { setEvents(item.trace); setTimeUs(item.durationMs * 1000); setDropped(item.dropped || 0); setResults('signals') } else setResults('output') }}><span className={`run-dot ${item.valid ? 'passed' : ''}`} /><strong>{item.engine}</strong><span>{item.origin}</span><span>rev {item.sourceRevision}</span><span>{item.status}</span><code>{item.id.slice(0, 8)}</code></button>)}</div>}
+              {results === 'runs' && <div className="run-list">{!runs.length && <p className="empty-result">Every build and saved recording appears here with its source revision.</p>}{runs.map(item => <button key={item.id} onClick={() => { setRun(item); if (item.trace) { setEvents(item.trace); setTimeUs(item.durationMs * 1000); setDropped(item.dropped || 0); setResults('signals') } else setResults('output') }}><span className={`run-dot ${item.valid ? 'passed' : ''}`} /><strong>{item.engine}</strong><span>{item.origin}</span><span>rev {item.sourceRevision}</span><span>{item.status}</span><code>{item.id.slice(0, 8)}</code></button>)}</div>}
               {results === 'compare' && <CompareRuns runs={runs} />}
               {results === 'wiring' && <WiringCheck report={wiring} error={wiringError} savedRevision={project?.revision} dirty={dirty} onJump={(file, line) => jump(file, line)} />}
-              {results === 'notes' && <label className="experiment-notes"><span>Prediction, observations and limitations</span><textarea aria-label="Experiment notes" value={draft.notes} onChange={e => change({ ...draft, notes: e.target.value })} placeholder="What do you expect to happen? What did you observe?" /></label>}
-            </div>
-          </section>
+              {results === 'notes' && <label className="experiment-notes"><span>Prediction, observations and limitations</span><textarea aria-label="Project notes" maxLength={20_000} value={draft.notes} onChange={e => change({ ...draft, notes: e.target.value })} placeholder="What do you expect to happen? What did you observe?" /></label>}
+          </ResultsPanel>
         </>}
-        <footer className="workbench-status"><span><span className="status-dot" />Local backend · {project ? `Project ${project.id.slice(0, 8)}` : 'Ready to begin'}</span><span>{running ? `${(timeUs / 1e6).toFixed(2)} s simulated` : 'Build checks code · Run simulates Uno firmware or Pi Python'}</span><span>Ctrl/⌘ + Enter to build</span></footer>
+        <footer className="workbench-status"><span><span className="status-dot" />Local backend · {project ? `Project ${project.id.slice(0, 8)}` : 'Ready to begin'}</span><span>{running ? `${(timeUs / 1e6).toFixed(2)} s simulated` : 'Build checks code · Run simulates it'}</span><span><kbd>Ctrl/⌘</kbd><kbd>Enter</kbd> Build</span></footer>
       </main>
       {assistant && project && <Assistant key={project.id} project={project} patches={patches} beforeSend={persist} onPatch={patch => setPatches(list => [...list, patch])} onDecision={decide} onClose={() => setAssistant(false)} />}
     </div>
-    <input type="file" ref={importInput} className="sr-only" aria-label="Import experiment file" accept=".json,.ino,.py" onChange={e => { const file = e.target.files?.[0]; if (file) void importFile(file); e.target.value = '' }} />
-    {dialog && <div className="workbench-overlay"><dialog ref={dialogRef} className="new-project-dialog" aria-labelledby="new-project-title" onCancel={e => { if (!project) e.preventDefault(); else setDialog(false) }}><header><span className="welcome-mark"><CircuitBoard size={25} /></span>{project && <button aria-label="Close new project" onClick={() => setDialog(false)}><X size={20} /></button>}</header><span className="eyebrow">YOUR NEXT EXPERIMENT</span><h1 id="new-project-title">Start with a little curiosity.</h1><p>A local workspace for code, connections and real results.<br />No account. No paid compiler. AI optional.</p>
-      <form onSubmit={create}><label>Project name<input autoFocus value={name} onChange={e => setName(e.target.value)} required maxLength={100} /></label><label>Target board<select value={target} onChange={e => setTarget(e.target.value as ProjectContent['boardId'])}>{boards.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label><div className="template-cards" role="group" aria-label="Starting point">{[{ id: 'blink', title: 'Blink & observe', text: 'Timing, GPIO and serial' }, { id: 'button', title: 'Button input', text: 'Read a digital input' }, { id: 'dimmer', title: 'Analog dimmer', text: 'Potentiometer → PWM LED' }, { id: 'servo', title: 'Servo control', text: 'Pulse width → angle' }, { id: 'buzzer', title: 'Buzzer melody', text: 'Frequencies you can hear' }, { id: 'empty', title: 'Empty project', text: 'Make something yours' }].filter(t => target !== 'pi4' || t.id !== 'dimmer').map(t => <button type="button" aria-pressed={newTemplate === t.id} key={t.id} onClick={() => setNewTemplate(t.id)}><Cpu size={18} /><strong>{t.title}</strong><span>{t.text}</span></button>)}</div><button className="primary create-project">Create experiment<ArrowRight size={16} /></button></form><button className="import-link" onClick={() => importInput.current?.click()}><FolderOpen size={15} />Already have a project? Import .ino, .py or a bundle</button>
-    </dialog></div>}
+    <input type="file" ref={importInput} className="sr-only" aria-label="Import project file" tabIndex={-1} accept=".json,.ino,.py" onChange={e => { const file = e.target.files?.[0]; if (file) void importFile(file); e.target.value = '' }} />
+    {dialog && <NewProjectDialog boards={boards} canClose={!!project} onClose={() => setDialog(false)} onCreate={create} onImport={() => importInput.current?.click()} />}
   </div>
 }

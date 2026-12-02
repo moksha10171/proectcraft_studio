@@ -69,7 +69,7 @@ export function Signals({ events, timeUs, dropped }: { events: TraceEvent[]; tim
         <button type="button" className="signal-export" onClick={download} disabled={!visible.length && !visibleAnalog.length} title="Download visible channels as a Value Change Dump for GTKWave or PulseView"><Download size={14} />VCD</button>
       </div>
     </div>
-    <p className="signal-summary">{formatTime(start)} – {formatTime(end)} of {formatTime(fullEnd)} simulated · {events.length} retained events{analogPins.length ? ` · analog inputs ${analogPins.join(', ')}` : ''}{cursors.length ? <> · <button type="button" className="link-button" onClick={() => setCursors([])}>Clear cursors</button></> : ' · click the waveform to place cursor A, then B'}</p>
+    <p className="signal-summary">{formatTime(start)} – {formatTime(end)} of {formatTime(fullEnd)} simulated · {events.length} retained events{analogPins.length ? ` · analog inputs ${analogPins.join(', ')}` : ''}{cursors.length ? <> · <button type="button" className="link-button" onClick={() => setCursors([])}>Clear Cursors</button></> : ' · click the waveform to place cursor A, then B'}</p>
     <div className="signal-scroll" tabIndex={0} aria-label="Waveform. Use plus and minus to zoom, left and right arrows to pan, zero to fit." onKeyDown={event => {
       if (event.key === '+' || event.key === '=') { event.preventDefault(); zoom(0.5) }
       else if (event.key === '-') { event.preventDefault(); zoom(2) }
@@ -119,6 +119,6 @@ export function Signals({ events, timeUs, dropped }: { events: TraceEvent[]; tim
     <table className="signal-measurements"><caption>Measurements over the retained recording</caption><thead><tr><th scope="col">Pin</th><th scope="col">Frequency</th><th scope="col">Period</th><th scope="col">Duty</th><th scope="col">High</th><th scope="col">Low</th><th scope="col">Edges</th>{a !== undefined && <th scope="col">@A</th>}{b !== undefined && <th scope="col">@B</th>}</tr></thead>
       <tbody>{measurements.map(m => <tr key={m.pin}><th scope="row">{m.pin}</th><td>{formatFrequency(m.frequencyHz)}</td><td>{m.periodUs == null ? '—' : formatTime(m.periodUs)}</td><td>{m.dutyPercent == null ? '—' : `${m.dutyPercent.toFixed(1)} %`}</td><td>{m.highUs == null ? '—' : formatTime(m.highUs)}</td><td>{m.lowUs == null ? '—' : formatTime(m.lowUs)}</td><td>{m.transitions}</td>{a !== undefined && <td>{valueAt(channels[m.pin], a) ?? '?'}</td>}{b !== undefined && <td>{valueAt(channels[m.pin], b) ?? '?'}</td>}</tr>)}</tbody></table>
     <p className="muted">A measurement needs at least two observed rising edges (— otherwise). Simulation time comes from the emulated CPU clock, not wall-clock time.</p>
-    <details><summary>Accessible event table · last {table.length} edges</summary><table><thead><tr><th>Simulation time</th><th>Pin</th><th>Value</th></tr></thead><tbody>{table.map((event, i) => <tr key={i}><td>{formatTime(event.timeUs)}</td><td>{event.pin}</td><td>{event.value}</td></tr>)}</tbody></table></details>
+    <details><summary>Event Table · Last {table.length} Edges</summary><table><thead><tr><th scope="col">Simulation Time</th><th scope="col">Pin</th><th scope="col">Value</th></tr></thead><tbody>{table.map((event, i) => <tr key={i}><td>{formatTime(event.timeUs)}</td><td>{event.pin}</td><td>{event.value}</td></tr>)}</tbody></table></details>
   </div>
 }

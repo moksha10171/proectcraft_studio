@@ -1,0 +1,59 @@
+'use client'
+import { useEffect, useRef, useState } from 'react'
+import { ArrowRight, CircuitBoard, FileCode2, FolderOpen, Gauge, Lightbulb, Loader2, Music, RotateCw, ToggleLeft, X } from 'lucide-react'
+import type { Board, ProjectContent } from '../project/types'
+import { cleanName, nameError, typingName } from '@/lib/text'
+
+export const TEMPLATES = [
+  { id: 'blink', title: 'Blink and Observe', text: 'Timing, GPIO and serial', icon: Lightbulb },
+  { id: 'button', title: 'Button Input', text: 'Read a digital input', icon: ToggleLeft },
+  { id: 'dimmer', title: 'Analog Dimmer', text: 'Potentiometer to PWM LED', icon: Gauge },
+  { id: 'servo', title: 'Servo Control', text: 'Pulse width to angle', icon: RotateCw },
+  { id: 'buzzer', title: 'Buzzer Melody', text: 'Frequencies you can hear', icon: Music },
+  { id: 'empty', title: 'Empty Project', text: 'Start from nothing', icon: FileCode2 },
+] as const
+
+export interface NewProjectInput { name: string; boardId: ProjectContent['boardId']; template: string }
+
+export function NewProjectDialog({ boards, canClose, onClose, onCreate, onImport }: { boards: Board[]; canClose: boolean; onClose: () => void; onCreate: (input: NewProjectInput) => Promise<void>; onImport: () => void }) {
+  const [name, setName] = useState('Untitled Project')
+  const [boardId, setBoard] = useState<ProjectContent['boardId']>('uno')
+  const [template, setTemplate] = useState<string>('blink')
+  const [touched, setTouched] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [failure, setFailure] = useState('')
+  const dialog = useRef<HTMLDialogElement>(null), field = useRef<HTMLInputElement>(null)
+  const problem = nameError(name, 'Project name')
+  // The analog dimmer needs an ADC, which the Raspberry Pi does not have.
+  const choices = TEMPLATES.filter(item => boardId !== 'pi4' || item.id !== 'dimmer')
+  const selected = choices.some(item => item.id === template) ? template : 'blink'
+
+  useEffect(() => {
+    if (dialog.current && !dialog.current.open) dialog.current.showModal()
+    field.current?.select()
+  }, [])
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault()
+    setTouched(true); setFailure('')
+    if (problem) { field.current?.focus(); return }
+    if (busy) return
+    setBusy(true)
+    try { await onCreate({ name: cleanName(name), boardId, template: selected }) }
+    catch (error) { setFailure(error instanceof Error ? error.message : 'Could not create the project.'); setBusy(false) }
+  }
+
+  return <dialog ref={dialog} className="new-project-dialog" aria-labelledby="new-project-title" onCancel={event => { event.preventDefault(); if (canClose && !busy) onClose() }}>
+    <header><span className="welcome-mark"><CircuitBoard size={24} /></span>{canClose && <button type="button" className="icon-button" aria-label="Close New Project" disabled={busy} onClick={onClose}><X size={18} /></button>}</header>
+    <span className="eyebrow">Your Next Project</span><h1 id="new-project-title">Start a New Project</h1>
+    <p>Code, connections and real results in a local workspace. No account, no paid compiler, AI optional.</p>
+    <form onSubmit={submit} noValidate>
+      <label className="field"><span>Project Name</span><input ref={field} aria-label="Project name" value={name} maxLength={100} required spellCheck={false} aria-invalid={touched && !!problem} aria-describedby={touched && problem ? 'new-name-error' : undefined} onChange={event => { setName(typingName(event.target.value)); setTouched(true) }} onBlur={() => setName(cleanName(name))} />{touched && problem && <span className="field-error" id="new-name-error" role="alert">{problem}</span>}</label>
+      <label className="field"><span>Target Board</span><select aria-label="Target board" value={boardId} disabled={!boards.length} onChange={event => setBoard(event.target.value as ProjectContent['boardId'])}>{boards.length ? boards.map(board => <option key={board.id} value={board.id}>{board.name}</option>) : <option value="uno">Loading boards…</option>}</select></label>
+      <fieldset className="template-cards"><legend>Starting Point</legend>{choices.map(({ id, title, text, icon: Icon }) => <label key={id} className="template-card"><input type="radio" name="template" value={id} checked={selected === id} onChange={() => setTemplate(id)} /><Icon size={18} aria-hidden="true" /><strong>{title}</strong><span>{text}</span></label>)}</fieldset>
+      {failure && <p className="field-error" role="alert">{failure}</p>}
+      <button type="submit" className="primary create-project" disabled={busy || !boards.length}>{busy ? <><Loader2 className="spin" size={16} />Creating…</> : <>Create Project<ArrowRight size={16} /></>}</button>
+    </form>
+    <button type="button" className="import-link" disabled={busy} onClick={onImport}><FolderOpen size={15} />Import a .ino, .py or Project Bundle</button>
+  </dialog>
+}

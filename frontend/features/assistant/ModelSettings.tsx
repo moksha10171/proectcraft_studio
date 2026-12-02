@@ -1,0 +1,98 @@
+'use client'
+import { useState } from 'react'
+import { Eye, EyeOff, Loader2, Plus, Trash2 } from 'lucide-react'
+import { createModelSection, PROVIDER_BASE_URLS, PROVIDER_DEFAULT_MODELS, PROVIDER_LABELS, type AIProvider, type ModelSection } from '@/lib/arduino-studio/agent-types'
+import { baseUrlError, cleanName, cleanToken, integerError, nameError, typingName } from '@/lib/text'
+import { ConfirmButton } from '@/features/workspace/ConfirmButton'
+
+const MIN_TOKENS = 512, MAX_TOKENS = 32768
+const PROVIDERS = Object.keys(PROVIDER_LABELS) as AIProvider[]
+
+/** Problems that would make a request fail, keyed by field. An empty key is allowed: the server may hold one. */
+export function modelErrors(model: ModelSection) {
+  return {
+    name: nameError(model.name, 'Display name'),
+    model: cleanToken(model.model) ? null : 'Model ID is required.',
+    baseUrl: model.provider === 'custom' ? baseUrlError(model.baseUrl || '') : null,
+  }
+}
+
+function ModelCard({ model, onActivate, onUpdate, onRemove, startOpen }: { model: ModelSection; onActivate: () => void; onUpdate: (changes: Partial<ModelSection>) => void; onRemove: () => void; startOpen: boolean }) {
+  const [open, setOpen] = useState(startOpen)
+  const [showKey, setShowKey] = useState(false)
+  const [tokens, setTokens] = useState(String(model.maxTokens ?? 8192))
+  const [test, setTest] = useState<{ state: 'idle' | 'testing' | 'ok' | 'failed'; message: string }>({ state: 'idle', message: '' })
+  const errors = modelErrors(model), tokenError = integerError(tokens, 'Max tokens', MIN_TOKENS, MAX_TOKENS)
+  const invalid = !!(errors.name || errors.model || errors.baseUrl || tokenError)
+  const native = model.supportsNativeTools ?? model.provider !== 'custom'
+  const id = (field: string) => `${model.id}-${field}`
+  const update = (changes: Partial<ModelSection>) => { setTest({ state: 'idle', message: '' }); onUpdate(changes) }
+
+  const runTest = async () => {
+    setTest({ state: 'testing', message: 'Testing the connection…' })
+    try {
+      const response = await fetch('/api/agent', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: [{ role: 'user', content: 'Hi' }], modelConfig: { provider: model.provider, apiKey: model.apiKey, model: model.model, baseUrl: model.baseUrl, maxTokens: 16 } }) })
+      if (!response.ok || !response.body) { setTest({ state: 'failed', message: `The server answered HTTP ${response.status}.` }); return }
+      const reader = response.body.getReader(), decoder = new TextDecoder()
+      let received = ''
+      while (true) {
+        const { done, value } = await reader.read()
+        if (value) received += decoder.decode(value, { stream: true })
+        const failure = /"type":\s*"error"[^\n]*?"message":\s*"((?:[^"\\]|\\.)*)"/.exec(received)
+        if (failure) { setTest({ state: 'failed', message: failure[1].slice(0, 200) }); break }
+        if (/"type":\s*"(text_delta|done)"/.test(received)) { setTest({ state: 'ok', message: 'Connected. The provider replied.' }); break }
+        if (done) { setTest({ state: 'failed', message: 'The provider did not reply.' }); break }
+      }
+      void reader.cancel()
+    } catch (error) { setTest({ state: 'failed', message: error instanceof Error ? error.message : 'Network error' }) }
+  }
+
+  return <li className={`model-card ${model.isActive ? 'active' : ''}`}>
+    <div className="model-card-head">
+      <label><input type="radio" name="active-model" checked={model.isActive} onChange={onActivate} />
+        <span><span className="model-name">{model.name || 'Unnamed provider'}</span><span className="model-meta">{PROVIDER_LABELS[model.provider]} · {model.model || 'no model ID'}{model.isActive ? ' · in use' : ''}</span></span></label>
+      <button type="button" className="secondary" aria-expanded={open} aria-controls={id('fields')} onClick={() => setOpen(value => !value)}>{open ? 'Close' : 'Edit'}</button>
+    </div>
+    {open && <div className="model-fields" id={id('fields')}>
+      <label className="field"><span>Display Name</span><input id={id('name')} value={model.name} maxLength={100} aria-invalid={!!errors.name} aria-describedby={errors.name ? id('name-error') : undefined} onChange={e => update({ name: typingName(e.target.value) })} onBlur={() => update({ name: cleanName(model.name) })} />{errors.name && <span className="field-error" id={id('name-error')}>{errors.name}</span>}</label>
+      <label className="field"><span>Provider</span><select value={model.provider} onChange={e => { const provider = e.target.value as AIProvider; update({ provider, model: PROVIDER_DEFAULT_MODELS[provider], baseUrl: PROVIDER_BASE_URLS[provider], supportsNativeTools: provider !== 'custom' }) }}>{PROVIDERS.map(provider => <option key={provider} value={provider}>{PROVIDER_LABELS[provider]}</option>)}</select></label>
+      <label className="field"><span>Model ID</span><input value={model.model} maxLength={200} spellCheck={false} autoCapitalize="none" placeholder={PROVIDER_DEFAULT_MODELS[model.provider]} aria-invalid={!!errors.model} onChange={e => update({ model: cleanToken(e.target.value) })} />{errors.model && <span className="field-error">{errors.model}</span>}</label>
+      <div className="field"><label htmlFor={id('key')}><span>API Key</span></label><div className="input-with-action"><input id={id('key')} type={showKey ? 'text' : 'password'} value={model.apiKey} autoComplete="off" spellCheck={false} autoCapitalize="none" placeholder={model.provider === 'custom' ? 'Optional for local servers' : 'Leave empty to use the server key'} onChange={e => update({ apiKey: cleanToken(e.target.value) })} /><button type="button" className="icon-button" aria-label={showKey ? 'Hide API Key' : 'Show API Key'} aria-pressed={showKey} onClick={() => setShowKey(value => !value)}>{showKey ? <EyeOff size={15} /> : <Eye size={15} />}</button></div><span className="field-hint">Stored in this browser; sent to your backend when you use the assistant.</span></div>
+      {model.provider === 'custom' && <label className="field"><span>Base URL</span><input type="url" value={model.baseUrl || ''} maxLength={300} spellCheck={false} autoCapitalize="none" placeholder="http://localhost:11434/v1" aria-invalid={!!errors.baseUrl} onChange={e => update({ baseUrl: cleanToken(e.target.value) })} />{errors.baseUrl && <span className="field-error">{errors.baseUrl}</span>}</label>}
+      <label className="field"><span>Temperature: {(model.temperature ?? 0.2).toFixed(1)}</span><input type="range" min="0" max="1" step="0.1" value={model.temperature ?? 0.2} onChange={e => update({ temperature: Number(e.target.value) })} /><span className="field-hint">Low values keep code edits predictable.</span></label>
+      <label className="field"><span>Max Tokens</span><input inputMode="numeric" value={tokens} maxLength={5} aria-invalid={!!tokenError} onChange={e => { const text = cleanToken(e.target.value); setTokens(text); if (!integerError(text, 'Max tokens', MIN_TOKENS, MAX_TOKENS)) update({ maxTokens: Number(text) }) }} />{tokenError && <span className="field-error">{tokenError}</span>}</label>
+      <label className="check-row"><input type="checkbox" checked={native} onChange={e => update({ supportsNativeTools: e.target.checked })} /><span>Native Tool Calling<br /><span className="field-hint">Turn off if a local model cannot call tools itself.</span></span></label>
+      <label className="field"><span>System Prompt Override</span><textarea rows={3} maxLength={20_000} value={model.systemPromptOverride || ''} placeholder="Optional. Leave empty to use the built-in instructions." onChange={e => update({ systemPromptOverride: e.target.value })} /></label>
+      <div className="test-row"><button type="button" disabled={invalid || test.state === 'testing'} onClick={() => void runTest()}>{test.state === 'testing' && <Loader2 size={14} className="spin" />}Test Connection</button>
+        <ConfirmButton label="Remove" confirmLabel="Confirm Remove" icon={<Trash2 size={14} />} onConfirm={onRemove} /></div>
+      <p role="status" className={test.state === 'failed' ? 'field-error' : 'field-hint'}>{test.message}</p>
+    </div>}
+  </li>
+}
+
+export function ModelSettings({ models, onChange }: { models: ModelSection[]; onChange: (models: ModelSection[]) => void }) {
+  const [provider, setProvider] = useState<AIProvider>('gemini')
+  const [added, setAdded] = useState('')
+  const add = () => {
+    const model = createModelSection(provider)
+    model.isActive = !models.some(m => m.isActive)
+    setAdded(model.id); onChange([...models, model])
+  }
+  const remove = (id: string) => {
+    const rest = models.filter(m => m.id !== id)
+    // Keep one provider in use if the active one was removed.
+    onChange(rest.some(m => m.isActive) || !rest.length ? rest : rest.map((m, i) => ({ ...m, isActive: i === 0 })))
+  }
+  return <div className="model-settings">
+    <h2>AI Providers</h2>
+    <p>{models.length ? 'The selected provider answers the assistant. AI is optional; everything else works without it.' : 'No provider added. The assistant then uses a key configured on the server, if there is one.'}</p>
+    <ul className="model-list">{models.map(model => <ModelCard key={model.id} model={model} startOpen={model.id === added}
+      onActivate={() => onChange(models.map(m => ({ ...m, isActive: m.id === model.id })))}
+      onUpdate={changes => onChange(models.map(m => m.id === model.id ? { ...m, ...changes } : m))}
+      onRemove={() => remove(model.id)} />)}</ul>
+    <div className="model-add">
+      <label className="field"><span>New Provider</span><select value={provider} onChange={e => setProvider(e.target.value as AIProvider)}>{PROVIDERS.map(p => <option key={p} value={p}>{PROVIDER_LABELS[p]}</option>)}</select></label>
+      <button type="button" onClick={add}><Plus size={15} />Add Provider</button>
+    </div>
+  </div>
+}
