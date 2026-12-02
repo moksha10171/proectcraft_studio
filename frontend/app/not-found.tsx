@@ -20,13 +20,13 @@ export default function NotFound() {
                         Sorry, we couldn&apos;t find the page you&apos;re looking for. It might have been moved or deleted.
                     </p>
                     <div className="flex flex-col gap-3 sm:flex-row sm:justify-center">
-                        <Button asChild className="rounded-xl h-11 px-6 touch-action-manipulation active:scale-[0.98]">
+                        <Button asChild className="h-11 px-6 touch-action-manipulation active:scale-[0.98]">
                             <Link href="/">
                                 <Home className="mr-2 h-4 w-4" />
                                 Back to Home
                             </Link>
                         </Button>
-                        <Button variant="outline" asChild className="rounded-xl h-11 px-6 bg-transparent touch-action-manipulation active:scale-[0.98]">
+                        <Button variant="outline" asChild className="h-11 px-6 bg-transparent touch-action-manipulation active:scale-[0.98]">
                             <Link href="/projects">
                                 Explore Projects
                             </Link>

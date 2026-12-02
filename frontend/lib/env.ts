@@ -34,8 +34,8 @@ export function getServerEnvStatus(): EnvStatus {
 }
 
 export const ENV_SETUP_STEPS = [
-  { step: 1, title: 'Install dependencies', command: 'pnpm install --frozen-lockfile && pnpm setup:backend' },
-  { step: 2, title: 'Install the AVR compiler core', command: 'arduino-cli core install arduino:avr@1.8.8' },
+  { step: 1, title: 'Install Dependencies', command: 'pnpm install --frozen-lockfile && pnpm setup:backend' },
+  { step: 2, title: 'Install the AVR Compiler', command: 'arduino-cli core install arduino:avr@1.8.8 && arduino-cli lib install Servo@1.3.0' },
   { step: 3, title: 'Start Studio', command: 'pnpm env:init && pnpm dev' },
-  { step: 4, title: 'Verify the backend', command: 'curl http://localhost:3000/api/health' },
+  { step: 4, title: 'Verify the Backend', command: 'curl http://localhost:3000/api/health' },
 ] as const

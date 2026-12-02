@@ -22,10 +22,8 @@ import {
   Download,
   Star,
   ArrowRight,
-  Bot,
   Cloud,
   Cpu,
-  Globe,
   BookOpen,
 } from "lucide-react"
 import Link from "next/link"
@@ -39,9 +37,17 @@ import {
   DrawerClose,
 } from "@/components/ui/drawer"
 import { BookmarkButton } from "@/components/BookmarkButton"
+import { CategoryIcon } from "@/components/category-icon"
 import { generateBreadcrumbs } from "@/lib/metadata-utils"
 import { BreadcrumbSchema } from "@/components/seo/breadcrumb-schema"
 import { useLocalStorage } from "@/hooks/useLocalStorage"
+
+const HELP_LINKS = [
+  { href: "/resources/arduino", title: "Arduino", text: "Boards, sensors and components with code examples.", icon: Cpu },
+  { href: "/resources/raspberry-pi", title: "Raspberry Pi", text: "Models, accessories and Python GPIO examples.", icon: Cpu },
+  { href: "/resources/esp32", title: "ESP32 and ESP8266", text: "Wi-Fi microcontroller references. Not simulated in Studio.", icon: Cloud },
+  { href: "/resources/components", title: "Components", text: "Sensors, displays and actuators with pin references.", icon: BookOpen },
+] as const
 
 // Category type for internal use
 interface Category {
@@ -50,26 +56,6 @@ interface Category {
   icon: string;
   description: string;
   projectCount?: number;
-}
-
-// API Icon to Emoji mapping
-const iconToEmoji: Record<string, string> = {
-  "fas fa-globe": "🌐",
-  "fas fa-mobile-alt": "📱",
-  "fas fa-gamepad": "🎮",
-  "fas fa-brain": "🤖",
-  "fas fa-microchip": "🔧",
-  "fas fa-cogs": "⚙️",
-  "fas fa-desktop": "💻",
-  "fas fa-server": "🖥️",
-  "fas fa-link": "🔗",
-  "fas fa-shield-alt": "🔒",
-  "fas fa-terminal": "💾",
-  "fas fa-database": "📊",
-}
-
-function getEmojiIcon(icon: string): string {
-  return iconToEmoji[icon] || "📁"
 }
 
 // Difficulty badge colors
@@ -92,7 +78,7 @@ const APIProjectCard = React.memo(function APIProjectCard({ project }: { project
         <div className="flex items-start justify-between">
           <div className="flex items-center gap-2">
             {project.featured === 1 && (
-              <Badge className="bg-amber-700 text-white text-[10px] px-2 py-0.5">
+              <Badge className="bg-amber-700 text-white text-xs px-2 py-0.5">
                 <Star className="h-3 w-3 mr-1" fill="currentColor" />
                 Featured
               </Badge>
@@ -106,11 +92,11 @@ const APIProjectCard = React.memo(function APIProjectCard({ project }: { project
               url={`${APP_CONFIG.url}/projects/${project.slug}`}
               variant="ghost"
               size="icon"
-              className="h-8 w-8 rounded-lg bg-white/10 hover:bg-white/20 text-white"
+              className="h-8 w-8 bg-white/10 hover:bg-white/20 text-white"
             />
             <Badge
               variant="secondary"
-              className={`text-white text-[10px] px-2 py-0.5 ${getDifficultyColor(project.difficulty)}`}
+              className={`text-white text-xs px-2 py-0.5 ${getDifficultyColor(project.difficulty)}`}
             >
               {project.difficulty}
             </Badge>
@@ -143,12 +129,12 @@ const APIProjectCard = React.memo(function APIProjectCard({ project }: { project
         {project.technologies && project.technologies.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
             {project.technologies.slice(0, 4).map((tech) => (
-              <Badge key={tech} variant="secondary" className="text-[10px] px-2 py-0.5 rounded-full">
+              <Badge key={tech} variant="secondary" className="text-xs px-2 py-0.5 rounded-full">
                 {tech}
               </Badge>
             ))}
             {project.technologies.length > 4 && (
-              <Badge variant="secondary" className="text-[10px] px-2 py-0.5 rounded-full">
+              <Badge variant="secondary" className="text-xs px-2 py-0.5 rounded-full">
                 +{project.technologies.length - 4}
               </Badge>
             )}
@@ -157,7 +143,7 @@ const APIProjectCard = React.memo(function APIProjectCard({ project }: { project
 
         {/* Actions */}
         <div className="flex items-center gap-2 pt-2">
-          <Button asChild size="sm" className="flex-1 rounded-xl h-9 text-xs min-w-0">
+          <Button asChild size="sm" className="flex-1 h-9 text-xs min-w-0">
             <Link href={`/projects/${project.slug}`}>
               View Project
               <ArrowRight className="ml-1 h-3.5 w-3.5" aria-hidden="true" />
@@ -167,7 +153,7 @@ const APIProjectCard = React.memo(function APIProjectCard({ project }: { project
             asChild
             variant="outline"
             size="sm"
-            className="rounded-xl h-9 w-9 p-0 shrink-0"
+            className="h-9 w-9 p-0 shrink-0"
             title={`Download ${project.title}`}
           >
             <a
@@ -222,11 +208,11 @@ export default function ProjectsPage() {
 
       if (categoriesRes.success) {
         const cats: Category[] = [
-          { id: "all", name: "All Projects", icon: "📁", description: "Browse all available projects" },
+          { id: "all", name: "All Projects", icon: "all", description: "Browse all available projects" },
           ...categoriesRes.data.map((cat: APICategory) => ({
             id: cat.slug,
             name: cat.name,
-            icon: getEmojiIcon(cat.icon),
+            icon: cat.icon,
             description: cat.description,
             projectCount: cat.projectCount,
           })),
@@ -286,16 +272,14 @@ export default function ProjectsPage() {
               <Button
                 key={category.id}
                 variant={isActive ? "secondary" : "ghost"}
-                className={`justify-start h-auto py-3 px-4 rounded-xl transition-all ${isActive ? "bg-primary/10 text-primary hover:bg-primary/15 ring-1 ring-primary/20" : ""
+                className={`justify-start h-auto py-3 px-4 transition-all ${isActive ? "bg-primary/10 text-primary hover:bg-primary/15 ring-1 ring-primary/20" : ""
                   }`}
                 onClick={() => {
                   setSelectedCategory(category.id)
                   if (closable) setFilterOpen(false)
                 }}
               >
-                <span className="mr-3 text-lg" aria-hidden="true">
-                  {category.icon}
-                </span>
+                <CategoryIcon icon={category.icon} className="mr-3 h-4 w-4" />
                 <span className="truncate flex-1 text-left">{category.name}</span>
                 <span className={`text-xs ${isActive ? "text-primary" : "text-muted-foreground"}`}>{count}</span>
                 {isActive && <Check className="ml-2 h-4 w-4 text-primary" />}
@@ -309,14 +293,14 @@ export default function ProjectsPage() {
       <div>
         <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Difficulty</h3>
         <div className="flex flex-col gap-2">
-          {(["Beginner", "Intermediate", "Advanced"] as const).map((difficulty) => {
+          {(["Beginner", "Intermediate", "Advanced"] as const).filter((difficulty) => getDifficultyCount(difficulty) > 0).map((difficulty) => {
             const isActive = selectedDifficulty.includes(difficulty)
             const count = getDifficultyCount(difficulty)
             return (
               <Button
                 key={difficulty}
                 variant={isActive ? "secondary" : "outline"}
-                className={`justify-start rounded-xl transition-all h-12 ${isActive
+                className={`justify-start transition-all h-12 ${isActive
                   ? "bg-primary/10 text-primary border-primary/30 hover:bg-primary/15 ring-1 ring-primary/20"
                   : "bg-transparent"
                   }`}
@@ -349,7 +333,7 @@ export default function ProjectsPage() {
             <div className="mx-auto max-w-7xl">
               <h1 id="projects-title" className="mb-3 text-3xl font-bold md:text-4xl">All Projects</h1>
               <p className="text-lg text-muted-foreground">
-                Browse {totalProjects.toLocaleString()} free projects across {categories.length > 1 ? categories.length - 1 : 0} categories. Download instantly or test hardware projects virtually in our AI Studio.
+                Browse {totalProjects.toLocaleString()} example projects. Download the source, or open it in Studio to build and simulate it.
               </p>
               {/* Error Indicator */}
               {error && (
@@ -375,7 +359,7 @@ export default function ProjectsPage() {
                   <div className="flex items-center justify-between">
                     <h2 className="font-semibold">Filters</h2>
                     {activeFilterCount > 0 && (
-                      <Button variant="ghost" size="sm" onClick={clearFilters} className="h-8 text-xs rounded-lg gap-1.5">
+                      <Button variant="ghost" size="sm" onClick={clearFilters} className="h-8 text-xs gap-1.5">
                         <RotateCcw className="h-3 w-3" />
                         Reset
                       </Button>
@@ -406,7 +390,7 @@ export default function ProjectsPage() {
                       <Button
                         variant={viewMode === "grid" ? "secondary" : "ghost"}
                         size="sm"
-                        className="h-8 w-8 p-0 rounded-lg"
+                        className="h-8 w-8 p-0"
                         onClick={() => setViewMode("grid")}
                         aria-label="Grid view"
                       >
@@ -415,7 +399,7 @@ export default function ProjectsPage() {
                       <Button
                         variant={viewMode === "list" ? "secondary" : "ghost"}
                         size="sm"
-                        className="h-8 w-8 p-0 rounded-lg"
+                        className="h-8 w-8 p-0"
                         onClick={() => setViewMode("list")}
                         aria-label="List view"
                       >
@@ -425,7 +409,7 @@ export default function ProjectsPage() {
 
                     <Drawer open={filterOpen} onOpenChange={setFilterOpen}>
                       <DrawerTrigger asChild>
-                        <Button variant="outline" size="sm" className="lg:hidden rounded-xl bg-transparent">
+                        <Button variant="outline" size="sm" className="lg:hidden bg-transparent">
                           <SlidersHorizontal className="mr-2 h-4 w-4" />
                           Filters
                           {activeFilterCount > 0 && (
@@ -448,7 +432,7 @@ export default function ProjectsPage() {
                                 variant="ghost"
                                 size="sm"
                                 onClick={clearFilters}
-                                className="text-xs h-8 rounded-lg gap-1.5 text-muted-foreground"
+                                className="text-xs h-8 gap-1.5 text-muted-foreground"
                               >
                                 <RotateCcw className="h-3 w-3" />
                                 Reset all
@@ -461,7 +445,7 @@ export default function ProjectsPage() {
                         </div>
                         <DrawerFooter className="border-t border-border pt-4">
                           <DrawerClose asChild>
-                            <Button className="w-full rounded-xl h-12 text-base font-medium">
+                            <Button className="w-full h-12 text-base font-medium">
                               Show {filteredProjects.length} project{filteredProjects.length !== 1 ? "s" : ""}
                             </Button>
                           </DrawerClose>
@@ -529,7 +513,7 @@ export default function ProjectsPage() {
                     <Filter className="mb-4 h-12 w-12 text-muted-foreground/40" aria-hidden="true" />
                     <p className="text-lg font-medium">No projects found</p>
                     <p className="mb-6 text-muted-foreground">Try adjusting your filters</p>
-                    <Button variant="outline" onClick={clearFilters} className="rounded-xl bg-transparent gap-2 touch-action-manipulation active:scale-[0.98]">
+                    <Button variant="outline" onClick={clearFilters} className="bg-transparent gap-2 touch-action-manipulation active:scale-[0.98]">
                       <RotateCcw className="h-4 w-4" />
                       Clear Filters
                     </Button>
@@ -541,166 +525,21 @@ export default function ProjectsPage() {
         </div>
 
         {/* Resources Section */}
-        <section className="border-t border-border bg-muted/30 py-16">
-          <div className="container mx-auto px-6 sm:px-8 lg:px-12 xl:px-16">
+        <section className="border-t border-border bg-muted/30 py-12 md:py-16" aria-labelledby="help-title">
+          <div className="container mx-auto px-4 sm:px-8 lg:px-12 xl:px-16">
             <div className="mx-auto max-w-7xl">
-              <div className="text-center mb-10">
-                <h2 className="text-3xl font-bold mb-3">Need Help Building Your Project?</h2>
-                <p className="text-lg text-muted-foreground">
-                  Explore our comprehensive resources for hardware, software, and AI tools
-                </p>
+              <div className="mb-8 text-center">
+                <h2 id="help-title" className="mb-3 text-2xl font-bold md:text-3xl">Need Help Building Your Project?</h2>
+                <p className="text-muted-foreground">Hardware references to read alongside your experiments.</p>
               </div>
-
-              <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                {/* Arduino Resources */}
-                <Link
-                  href="/resources/arduino"
-                  className="group rounded-2xl border border-border bg-card p-6 transition-all hover:border-primary/50 hover:shadow-xl hover:shadow-primary/5 touch-action-manipulation active:scale-[0.98]"
-                >
-                  <div className="flex items-center gap-4 mb-3">
-                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-teal-500/10">
-                      <Cpu className="h-6 w-6 text-teal-600 dark:text-teal-400" />
-                    </div>
-                    <div>
-                      <h3 className="font-bold text-lg group-hover:text-primary transition-colors">Arduino</h3>
-                      <p className="text-xs text-muted-foreground">50 components</p>
-                    </div>
-                  </div>
-                  <p className="text-sm text-muted-foreground mb-4">
-                    Boards, sensors, and components with code examples and wiring guides
-                  </p>
-                  <div className="flex items-center text-sm font-medium text-primary">
-                    Explore Arduino Resources
-                    <ArrowRight className="ml-2 h-4 w-4 group-hover:translate-x-1 transition-transform" />
-                  </div>
-                </Link>
-
-                {/* ESP32 Resources */}
-                <Link
-                  href="/resources/esp32"
-                  className="group rounded-2xl border border-border bg-card p-6 transition-all hover:border-primary/50 hover:shadow-xl hover:shadow-primary/5 touch-action-manipulation active:scale-[0.98]"
-                >
-                  <div className="flex items-center gap-4 mb-3">
-                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-cyan-500/10">
-                      <Cpu className="h-6 w-6 text-cyan-600 dark:text-cyan-400" />
-                    </div>
-                    <div>
-                      <h3 className="font-bold text-lg group-hover:text-primary transition-colors">ESP32 & ESP8266</h3>
-                      <p className="text-xs text-muted-foreground">18 boards & modules</p>
-                    </div>
-                  </div>
-                  <p className="text-sm text-muted-foreground mb-4">
-                    WiFi/Bluetooth microcontrollers for IoT projects with complete specs
-                  </p>
-                  <div className="flex items-center text-sm font-medium text-primary">
-                    Explore ESP32 Resources
-                    <ArrowRight className="ml-2 h-4 w-4 group-hover:translate-x-1 transition-transform" />
-                  </div>
-                </Link>
-
-                {/* Raspberry Pi Resources */}
-                <Link
-                  href="/resources/raspberry-pi"
-                  className="group rounded-2xl border border-border bg-card p-6 transition-all hover:border-primary/50 hover:shadow-xl hover:shadow-primary/5 touch-action-manipulation active:scale-[0.98]"
-                >
-                  <div className="flex items-center gap-4 mb-3">
-                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-500/10">
-                      <Cpu className="h-6 w-6 text-indigo-600 dark:text-indigo-400" />
-                    </div>
-                    <div>
-                      <h3 className="font-bold text-lg group-hover:text-primary transition-colors">Raspberry Pi</h3>
-                      <p className="text-xs text-muted-foreground">13 boards & HATs</p>
-                    </div>
-                  </div>
-                  <p className="text-sm text-muted-foreground mb-4">
-                    Single-board computers and accessories for advanced projects
-                  </p>
-                  <div className="flex items-center text-sm font-medium text-primary">
-                    Explore Raspberry Pi Resources
-                    <ArrowRight className="ml-2 h-4 w-4 group-hover:translate-x-1 transition-transform" />
-                  </div>
-                </Link>
-
-                {/* AI Development */}
-                <Link
-                  href="/studio"
-                  className="group rounded-2xl border border-border bg-card p-6 transition-all hover:border-primary/50 hover:shadow-xl hover:shadow-primary/5 touch-action-manipulation active:scale-[0.98]"
-                >
-                  <div className="flex items-center gap-4 mb-3">
-                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-purple-500/10">
-                      <Bot className="h-6 w-6 text-purple-600 dark:text-purple-400" />
-                    </div>
-                    <div>
-                      <h3 className="font-bold text-lg group-hover:text-primary transition-colors">AI Studio</h3>
-                      <p className="text-xs text-muted-foreground">Your choice of provider</p>
-                    </div>
-                  </div>
-                  <p className="text-sm text-muted-foreground mb-4">
-                    Generate, explain and review embedded code with your configured AI model
-                  </p>
-                  <div className="flex items-center text-sm font-medium text-primary">
-                    Open AI Studio
-                    <ArrowRight className="ml-2 h-4 w-4 group-hover:translate-x-1 transition-transform" />
-                  </div>
-                </Link>
-
-                {/* Hosting & Deployment */}
-                <Link
-                  href="/resources/esp32"
-                  className="group rounded-2xl border border-border bg-card p-6 transition-all hover:border-primary/50 hover:shadow-xl hover:shadow-primary/5 touch-action-manipulation active:scale-[0.98]"
-                >
-                  <div className="flex items-center gap-4 mb-3">
-                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-500/10">
-                      <Cloud className="h-6 w-6 text-blue-600 dark:text-blue-400" />
-                    </div>
-                    <div>
-                      <h3 className="font-bold text-lg group-hover:text-primary transition-colors">ESP32 & IoT</h3>
-                      <p className="text-xs text-muted-foreground">Wi-Fi microcontrollers</p>
-                    </div>
-                  </div>
-                  <p className="text-sm text-muted-foreground mb-4">
-                    Explore ESP32 board references and connected hardware projects
-                  </p>
-                  <div className="flex items-center text-sm font-medium text-primary">
-                    Explore ESP32 Resources
-                    <ArrowRight className="ml-2 h-4 w-4 group-hover:translate-x-1 transition-transform" />
-                  </div>
-                </Link>
-
-                {/* Web Development */}
-                <Link
-                  href="/resources/components"
-                  className="group rounded-2xl border border-border bg-card p-6 transition-all hover:border-primary/50 hover:shadow-xl hover:shadow-primary/5 touch-action-manipulation active:scale-[0.98]"
-                >
-                  <div className="flex items-center gap-4 mb-3">
-                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-500/10">
-                      <Globe className="h-6 w-6 text-emerald-600 dark:text-emerald-400" />
-                    </div>
-                    <div>
-                      <h3 className="font-bold text-lg group-hover:text-primary transition-colors">Components</h3>
-                      <p className="text-xs text-muted-foreground">Sensors and actuators</p>
-                    </div>
-                  </div>
-                  <p className="text-sm text-muted-foreground mb-4">
-                    Find electronic components, pin references and wiring examples
-                  </p>
-                  <div className="flex items-center text-sm font-medium text-primary">
-                    Explore Components
-                    <ArrowRight className="ml-2 h-4 w-4 group-hover:translate-x-1 transition-transform" />
-                  </div>
-                </Link>
-              </div>
-
-              {/* Browse All CTA */}
-              <div className="mt-8 text-center">
-                <Link
-                  href="/resources"
-                  className="inline-flex items-center gap-2 px-6 py-3 bg-primary text-primary-foreground rounded-xl font-semibold hover:bg-primary/90 transition-colors touch-action-manipulation active:scale-[0.98]"
-                >
-                  <BookOpen className="h-5 w-5" />
-                  Browse Hardware Resources
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                {HELP_LINKS.map(({ href, title, text, icon: Icon }) => (
+                  <Link key={href} href={href} className="group flex flex-col gap-2 rounded-xl border border-border bg-card p-6 transition-colors hover:border-primary/50">
+                    <Icon className="h-6 w-6 text-primary" aria-hidden="true" />
+                    <h3 className="pt-2 font-semibold transition-colors group-hover:text-primary">{title}</h3>
+                    <p className="text-sm text-muted-foreground">{text}</p>
+                  </Link>
+                ))}
               </div>
             </div>
           </div>

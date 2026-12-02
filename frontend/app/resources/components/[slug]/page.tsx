@@ -231,18 +231,18 @@ export default async function ComponentDetailPage({ params }: { params: Promise<
                         <h2 className="text-2xl font-bold mb-6">Learning Resources & Tutorials</h2>
                         <div className="grid gap-4 sm:grid-cols-2">
                             {component.tutorials.map((tutorial, index) => (
-                                <Card key={index} className="p-5 hover:border-amber-500/50 transition-colors">
+                                <Card key={index} className="min-w-0 p-6 hover:border-amber-500/50 transition-colors">
                                     <a
                                         href={tutorial.url}
                                         target="_blank"
                                         rel="noopener noreferrer"
                                         className="flex items-start gap-3 group"
                                     >
-                                        <div className="flex-1">
+                                        <div className="min-w-0 flex-1">
                                             <h3 className="font-semibold mb-1 group-hover:text-amber-600 dark:group-hover:text-amber-400 transition-colors">
                                                 {tutorial.title}
                                             </h3>
-                                            <p className="text-xs text-muted-foreground">{tutorial.url}</p>
+                                            <p className="break-all text-xs text-muted-foreground">{tutorial.url}</p>
                                         </div>
                                         <ExternalLink className="h-4 w-4 text-muted-foreground group-hover:text-amber-600 dark:group-hover:text-amber-400 shrink-0 mt-1" />
                                     </a>

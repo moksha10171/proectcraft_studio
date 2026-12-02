@@ -9,9 +9,9 @@ export function BottomNavigation() {
   const pathname = usePathname()
 
   const links = [
-    { href: "/studio", label: "Studio", icon: Zap },
     { href: "/", label: "Home", icon: Home },
     { href: "/projects", label: "Projects", icon: Folder },
+    { href: "/studio", label: "Studio", icon: Zap },
     { href: "/categories", label: "Categories", icon: Grid3x3 },
   ]
 
@@ -30,7 +30,7 @@ export function BottomNavigation() {
               key={link.href}
               href={link.href}
               className={cn(
-                "flex flex-1 flex-col items-center gap-1 py-2 text-xs font-medium transition-all",
+                "flex min-h-14 flex-1 flex-col items-center py-1 text-xs font-medium transition-colors",
                 isActive ? "text-primary" : "text-muted-foreground active:scale-95",
               )}
               aria-label={link.label}
@@ -38,9 +38,8 @@ export function BottomNavigation() {
             >
               <div
                 className={cn(
-                  "flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-full transition-colors",
+                  "flex h-8 w-14 items-center justify-center rounded-full transition-colors",
                   isActive && "bg-primary/10",
-                  link.href === "/studio" && !isActive && "bg-teal-600 text-white",
                 )}
               >
                 <link.icon className={cn("h-5 w-5", isActive && "text-primary")} />

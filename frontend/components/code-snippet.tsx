@@ -64,7 +64,7 @@ export function CodeSnippet({
                     </Badge>
                     {title && <span className="text-sm font-medium">{title}</span>}
                     {showLineNumbers && (
-                        <Badge variant="outline" className="text-[10px]">
+                        <Badge variant="outline" className="text-xs">
                             {code.split('\n').length} lines
                         </Badge>
                     )}

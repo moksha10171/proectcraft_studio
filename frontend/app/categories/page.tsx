@@ -1,3 +1,4 @@
+import { CategoryIcon } from "@/components/category-icon"
 import { APP_CONFIG } from "@/lib/config"
 import type { Metadata } from "next"
 import { Header } from "@/components/header"
@@ -24,26 +25,6 @@ export const metadata: Metadata = {
   alternates: {
     canonical: `${APP_CONFIG.url}/categories`,
   },
-}
-
-// API Icon to Emoji mapping
-const iconToEmoji: Record<string, string> = {
-  "fas fa-globe": "🌐",
-  "fas fa-mobile-alt": "📱",
-  "fas fa-gamepad": "🎮",
-  "fas fa-brain": "🤖",
-  "fas fa-microchip": "🔧",
-  "fas fa-cogs": "⚙️",
-  "fas fa-desktop": "💻",
-  "fas fa-server": "🖥️",
-  "fas fa-link": "🔗",
-  "fas fa-shield-alt": "🔒",
-  "fas fa-terminal": "💾",
-  "fas fa-database": "📊",
-}
-
-function getEmojiIcon(icon: string): string {
-  return iconToEmoji[icon] || "📁"
 }
 
 export default async function CategoriesPage() {
@@ -113,7 +94,7 @@ export default async function CategoriesPage() {
                       className="group overflow-hidden rounded-2xl border border-border bg-card transition-all hover:border-primary/50 hover:shadow-xl hover:shadow-primary/5"
                     >
                       <div className={`bg-gradient-to-br ${colors[colorIndex]} p-6`}>
-                        <div className="mb-4 text-5xl">{getEmojiIcon(category.icon)}</div>
+                        <div className="mb-4"><CategoryIcon icon={category.icon} className="h-8 w-8" /></div>
                         <h3 className="mb-1 text-xl font-bold group-hover:text-primary transition-colors">
                           {category.name}
                         </h3>
@@ -151,7 +132,7 @@ export default async function CategoriesPage() {
                 <FolderOpen className="h-16 w-16 text-muted-foreground/30 mb-4" aria-hidden="true" />
                 <p className="text-lg font-medium">Unable to load categories</p>
                 <p className="text-muted-foreground mb-6">Please check your connection and try again</p>
-                <Button variant="outline" asChild className="rounded-xl">
+                <Button variant="outline" asChild>
                   <Link href="/categories" aria-label="Retry loading categories">
                     <RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" />
                     Retry

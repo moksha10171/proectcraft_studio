@@ -20,25 +20,25 @@ export function Logo({
   variant = "default",
 }: LogoProps) {
   return (
-    <div className={cn("flex items-center gap-2.5 transition-opacity hover:opacity-80 select-none", className)}>
+    <div className={cn("flex items-center gap-2 transition-opacity hover:opacity-80 select-none sm:gap-2.5", className)}>
       <div
         className={cn(
-          "relative overflow-hidden rounded-xl bg-primary/10 flex items-center justify-center",
+          "relative shrink-0 overflow-hidden rounded-lg flex items-center justify-center",
           variant === "minimal" && "bg-transparent p-0 rounded-none"
         )}
         style={{ width, height }}
       >
         <Image
           src={LOGO_SRC}
-          alt="ProjectCraft Logo"
+          alt=""
           width={width}
           height={height}
           unoptimized
-          className={cn("object-contain", variant === "default" && "p-1.5")}
+          className="object-contain"
         />
       </div>
       {showText && (
-        <span className="text-xl font-bold tracking-tight">
+        <span className="text-lg font-bold tracking-tight sm:text-xl">
           Project<span className="text-primary">Craft</span>
         </span>
       )}

@@ -1,5 +1,8 @@
 "use client"
 
+import { CategoryIcon } from "@/components/category-icon"
+import { cleanName, SEARCH_MAX, typingName } from "@/lib/text"
+
 import { useState, useMemo, useEffect, useRef } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -14,193 +17,6 @@ import { generateBreadcrumbs } from "@/lib/metadata-utils"
 import { BreadcrumbSchema } from "@/components/seo/breadcrumb-schema"
 import { fetchProjects, fetchCategories, APIProject, APICategory } from "@/lib/projectcraft-api"
 import { safeLocalStorage } from "@/lib/utils-shared"
-
-// API Icon to Emoji mapping - Comprehensive coverage for better accessibility
-const iconToEmoji: Record<string, string> = {
-  // Web Development
-  "fas fa-globe": "🌐",
-  "fas fa-code": "💻",
-  "fas fa-laptop-code": "👨‍💻",
-  "fas fa-html5": "🌐",
-  "fas fa-css3": "🎨",
-  "fas fa-js": "📜",
-  "fas fa-react": "⚛️",
-  "fas fa-node": "🟢",
-  "fas fa-php": "🐘",
-  "fas fa-wordpress": "📝",
-
-  // Mobile Development
-  "fas fa-mobile-alt": "📱",
-  "fas fa-mobile": "📲",
-  "fas fa-tablet": "📱",
-  "fas fa-android": "🤖",
-  "fas fa-apple": "🍎",
-
-  // Gaming
-  "fas fa-gamepad": "🎮",
-  "fas fa-dice": "🎲",
-  "fas fa-chess": "♟️",
-  "fas fa-puzzle-piece": "🧩",
-  "fas fa-trophy": "🏆",
-
-  // AI / Machine Learning
-  "fas fa-brain": "🧠",
-  "fas fa-robot": "🤖",
-  "fas fa-magic": "✨",
-  "fas fa-chart-line": "📈",
-  "fas fa-project-diagram": "🔀",
-
-  // IoT / Embedded / Hardware
-  "fas fa-microchip": "🔧",
-  "fas fa-memory": "💾",
-  "fas fa-plug": "🔌",
-  "fas fa-wifi": "📶",
-  "fas fa-bluetooth": "📡",
-  "fas fa-raspberry-pi": "🍓",
-  "fas fa-usb": "🔌",
-  "fas fa-temperature-high": "🌡️",
-  "fas fa-lightbulb": "💡",
-  "fas fa-solar-panel": "☀️",
-  "fas fa-car": "🚗",
-  "fas fa-drone": "🚁",
-
-  // System / DevOps
-  "fas fa-cogs": "⚙️",
-  "fas fa-cog": "⚙️",
-  "fas fa-tools": "🛠️",
-  "fas fa-wrench": "🔧",
-  "fas fa-hammer": "🔨",
-
-  // Desktop / Applications
-  "fas fa-desktop": "🖥️",
-  "fas fa-window-maximize": "🪟",
-  "fas fa-terminal": "💻",
-  "fas fa-keyboard": "⌨️",
-
-  // Server / Cloud / Infrastructure
-  "fas fa-server": "🖥️",
-  "fas fa-cloud": "☁️",
-  "fas fa-cloud-upload": "⬆️",
-  "fas fa-cloud-download": "⬇️",
-  "fas fa-network-wired": "🌐",
-  "fas fa-sitemap": "🗺️",
-  "fas fa-docker": "🐳",
-
-  // Database / Data
-  "fas fa-database": "🗄️",
-  "fas fa-table": "📊",
-  "fas fa-chart-bar": "📊",
-  "fas fa-chart-pie": "🥧",
-  "fas fa-file-excel": "📗",
-
-  // Security / Cybersecurity
-  "fas fa-shield-alt": "🛡️",
-  "fas fa-shield": "🛡️",
-  "fas fa-lock": "🔒",
-  "fas fa-unlock": "🔓",
-  "fas fa-key": "🔑",
-  "fas fa-user-secret": "🕵️",
-  "fas fa-fingerprint": "👆",
-  "fas fa-bug": "🐛",
-  "fas fa-virus": "🦠",
-
-  // Media / Design
-  "fas fa-camera": "📷",
-  "fas fa-video": "🎥",
-  "fas fa-film": "🎬",
-  "fas fa-music": "🎵",
-  "fas fa-image": "🖼️",
-  "fas fa-palette": "🎨",
-  "fas fa-paint-brush": "🖌️",
-  "fas fa-pen": "✏️",
-  "fas fa-vector-square": "📐",
-
-  // Communication
-  "fas fa-comments": "💬",
-  "fas fa-envelope": "📧",
-  "fas fa-phone": "📞",
-  "fas fa-video-camera": "📹",
-  "fas fa-bell": "🔔",
-  "fas fa-paper-plane": "✈️",
-
-  // E-commerce / Business
-  "fas fa-shopping-cart": "🛒",
-  "fas fa-store": "🏪",
-  "fas fa-credit-card": "💳",
-  "fas fa-money-bill": "💵",
-  "fas fa-chart-area": "📈",
-  "fas fa-briefcase": "💼",
-
-  // Education / Learning
-  "fas fa-graduation-cap": "🎓",
-  "fas fa-book": "📚",
-  "fas fa-bookmark": "🔖",
-  "fas fa-chalkboard": "📋",
-  "fas fa-calculator": "🧮",
-
-  // Health / Medical  
-  "fas fa-heartbeat": "❤️",
-  "fas fa-medkit": "🩺",
-  "fas fa-pills": "💊",
-  "fas fa-stethoscope": "🩺",
-
-  // Location / Maps
-  "fas fa-map": "🗺️",
-  "fas fa-map-marker": "📍",
-  "fas fa-compass": "🧭",
-  "fas fa-location-arrow": "📍",
-
-  // Files / Documents
-  "fas fa-file": "📄",
-  "fas fa-file-alt": "📝",
-  "fas fa-file-code": "📄",
-  "fas fa-file-pdf": "📕",
-  "fas fa-folder": "📁",
-  "fas fa-folder-open": "📂",
-  "fas fa-archive": "🗃️",
-
-  // Misc / General
-  "fas fa-link": "🔗",
-  "fas fa-external-link": "🔗",
-  "fas fa-qrcode": "📱",
-  "fas fa-barcode": "📊",
-  "fas fa-print": "🖨️",
-  "fas fa-home": "🏠",
-  "fas fa-user": "👤",
-  "fas fa-users": "👥",
-  "fas fa-star": "⭐",
-  "fas fa-heart": "❤️",
-  "fas fa-clock": "⏰",
-  "fas fa-calendar": "📅",
-  "fas fa-search": "🔍",
-  "fas fa-filter": "🔍",
-  "fas fa-sync": "🔄",
-  "fas fa-refresh": "🔄",
-  "fas fa-download": "⬇️",
-  "fas fa-upload": "⬆️",
-  "fas fa-share": "📤",
-  "fas fa-rss": "📡",
-  "fas fa-bolt": "⚡",
-  "fas fa-fire": "🔥",
-  "fas fa-rocket": "🚀",
-  "fas fa-flask": "🧪",
-  "fas fa-atom": "⚛️",
-  "fas fa-dna": "🧬",
-  "fas fa-cube": "📦",
-  "fas fa-cubes": "📦",
-  "fas fa-box": "📦",
-  "fas fa-gift": "🎁",
-  "fas fa-gem": "💎",
-  "fas fa-crown": "👑",
-  "fas fa-flag": "🚩",
-  "fas fa-globe-americas": "🌎",
-  "fas fa-globe-europe": "🌍",
-  "fas fa-globe-asia": "🌏",
-}
-
-function getEmojiIcon(icon: string): string {
-  return iconToEmoji[icon] || "📁"
-}
 
 export default function SearchPage() {
   const router = useRouter()
@@ -273,8 +89,9 @@ export default function SearchPage() {
   }, [query])
 
   // Save search to recent
-  const saveSearch = (term: string) => {
-    if (!term.trim()) return
+  const saveSearch = (value: string) => {
+    const term = cleanName(value)
+    if (!term) return
     // Save to recent searches with safe localStorage
     const updated = [term, ...recentSearches.filter((s) => s !== term)].slice(0, 5)
     setRecentSearches(updated)
@@ -331,12 +148,16 @@ export default function SearchPage() {
                 <Search className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   ref={inputRef}
-                  placeholder="Search projects, technologies, or tags..."
+                  placeholder="Search projects, technologies or tags…"
+                  aria-label="Search projects"
+                  autoComplete="off"
+                  spellCheck={false}
+                  maxLength={SEARCH_MAX}
                   value={query}
-                  onChange={(e) => setQuery(e.target.value)}
+                  onChange={(e) => setQuery(typingName(e.target.value))}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" && query.trim()) {
-                      saveSearch(query.trim())
+                      saveSearch(cleanName(query))
                     }
                   }}
                   className="h-12 pl-12 pr-12 text-base rounded-xl border-border bg-muted/50 focus-visible:ring-2 focus-visible:ring-primary focus-visible:border-primary"
@@ -349,8 +170,8 @@ export default function SearchPage() {
                     variant="ghost"
                     size="icon"
                     onClick={() => setQuery("")}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 h-8 w-8 rounded-lg hover:bg-destructive/10"
-                    aria-label="Clear search"
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 h-9 w-9 hover:bg-destructive/10"
+                    aria-label="Clear Search"
                   >
                     <X className="h-4 w-4" />
                   </Button>
@@ -408,7 +229,7 @@ export default function SearchPage() {
                           className="flex items-center gap-4 rounded-2xl border border-border bg-card p-4 transition-all hover:border-primary/50 hover:bg-card/80 hover:shadow-md active:scale-[0.98]"
                         >
                           <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-secondary/50 text-2xl shadow-sm">
-                            {getEmojiIcon(category.icon)}
+                            <CategoryIcon icon={category.icon} className="h-6 w-6" />
                           </div>
                           <div className="min-w-0 flex-1">
                             <p className="font-semibold truncate">{category.name}</p>
@@ -441,18 +262,18 @@ export default function SearchPage() {
                           <div className="relative h-40 bg-gradient-to-br from-primary/20 via-primary/10 to-transparent p-5">
                             <div className="flex items-start justify-between mb-2">
                               <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-background/50 text-2xl shadow-sm backdrop-blur-sm">
-                                {getEmojiIcon(project.category?.icon || "fas fa-code")}
+                                <CategoryIcon icon={project.category?.icon || "fas fa-code"} className="h-6 w-6" />
                               </div>
                               <div className="flex flex-col items-end gap-1.5">
                                 {project.featured === 1 && (
-                                  <Badge className="bg-amber-500/90 text-white text-[10px] px-2 py-0.5">
+                                  <Badge className="bg-amber-500/90 text-white text-xs px-2 py-0.5">
                                     <Star className="h-3 w-3 mr-1" fill="currentColor" />
                                     Featured
                                   </Badge>
                                 )}
                                 <Badge
                                   variant="outline"
-                                  className={`text-[10px] px-2 py-0.5 border-primary/20 bg-background/50 backdrop-blur-sm
+                                  className={`text-xs px-2 py-0.5 border-primary/20 bg-background/50 backdrop-blur-sm
                                     ${project.difficulty === "Beginner" ? "text-emerald-600 dark:text-emerald-400" : ""}
                                     ${project.difficulty === "Intermediate" ? "text-amber-600 dark:text-amber-400" : ""}
                                     ${project.difficulty === "Advanced" ? "text-rose-600 dark:text-rose-400" : ""}
@@ -490,8 +311,8 @@ export default function SearchPage() {
                     <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-muted">
                       <Search className="h-8 w-8 text-muted-foreground/50" />
                     </div>
-                    <h3 className="text-lg font-semibold">No results found</h3>
-                    <p className="text-muted-foreground mt-1 mb-6">Try searching with different keywords</p>
+                    <h3 className="text-lg font-semibold">No Results Found</h3>
+                    <p className="text-muted-foreground mt-1 mb-6">Try different keywords.</p>
 
                     {/* Suggestions when no results */}
                     <div className="max-w-md mx-auto">
@@ -532,9 +353,9 @@ export default function SearchPage() {
                             variant="ghost"
                             size="sm"
                             onClick={clearRecentSearches}
-                            className="text-xs h-11 min-h-[44px] rounded-lg text-muted-foreground hover:text-foreground touch-action-manipulation active:scale-95"
+                            className="text-xs h-11 min-h-[44px] text-muted-foreground hover:text-foreground touch-action-manipulation active:scale-95"
                           >
-                            Clear all
+                            Clear All
                           </Button>
                         </div>
                         <div className="flex flex-wrap gap-2">
@@ -552,7 +373,8 @@ export default function SearchPage() {
                                   e.stopPropagation()
                                   removeRecentSearch(term)
                                 }}
-                                className="ml-1 p-1 rounded-full opacity-50 hover:opacity-100 hover:bg-destructive/10 transition-opacity"
+                                type="button"
+                                className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-foreground"
                                 aria-label={`Remove ${term} from recent searches`}
                               >
                                 <X className="h-3 w-3" />
@@ -598,7 +420,7 @@ export default function SearchPage() {
                               className="group flex items-center gap-4 rounded-2xl border border-border bg-card p-4 transition-all hover:border-primary/50 hover:bg-card/80 hover:shadow-md active:scale-[0.98]"
                             >
                               <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-secondary/50 text-2xl shadow-sm">
-                                {getEmojiIcon(category.icon)}
+                                <CategoryIcon icon={category.icon} className="h-6 w-6" />
                               </div>
                               <div className="min-w-0 flex-1">
                                 <p className="font-semibold truncate">{category.name}</p>
@@ -630,7 +452,7 @@ export default function SearchPage() {
                               <div className="relative h-32 bg-gradient-to-br from-primary/10 to-primary/5 p-4 flex flex-col justify-between">
                                 <div className="flex items-start justify-between">
                                   <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-background/50 text-xl shadow-sm backdrop-blur-sm">
-                                    {getEmojiIcon(project.category?.icon || "fas fa-code")}
+                                    <CategoryIcon icon={project.category?.icon || "fas fa-code"} className="h-6 w-6" />
                                   </div>
                                   <Star className="h-4 w-4 text-amber-400 fill-amber-400" />
                                 </div>
@@ -643,7 +465,7 @@ export default function SearchPage() {
                                   {project.shortDescription || project.description}
                                 </p>
                                 <div className="mt-3 flex items-center justify-between opacity-0 group-hover:opacity-100 transition-opacity">
-                                  <span className="text-[10px] text-muted-foreground font-medium uppercase tracking-wider">Explore Project</span>
+                                  <span className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Explore Project</span>
                                   <ArrowRight className="h-3 w-3 text-primary" />
                                 </div>
                               </div>

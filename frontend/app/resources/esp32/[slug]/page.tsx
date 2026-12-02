@@ -11,8 +11,8 @@ import { notFound } from "next/navigation"
 import esp32Data from "@/data/resources/esp32-resources.json"
 import { Metadata } from "next"
 import { CodeSnippet } from "@/components/code-snippet"
-import { ESP323DViewer } from "@/components/esp32-3d-viewer"
-import { getESP323DData, hasESP323DVisualization } from "@/lib/esp32-3d-models"
+import { ModelViewer } from "@/components/model-viewer"
+import { getESP323DData } from "@/lib/esp32-3d-models"
 import { ArticleSchema } from "@/components/seo/json-ld"
 
 export async function generateStaticParams() {
@@ -52,7 +52,7 @@ export default async function ESP32BoardPage({ params }: { params: Promise<{ slu
 
     // Get 3D visualization data
     const visualizationData = getESP323DData(board.slug)
-    const hasVisualization = hasESP323DVisualization(board.slug)
+    const hasVisualization = !!visualizationData.sketchfabId
 
     // Use provided images or fallback to placeholder
 
@@ -121,12 +121,7 @@ export default async function ESP32BoardPage({ params }: { params: Promise<{ slu
                             {/* Right: 3D Visualizer (Large Screens Only) */}
                             {hasVisualization && (
                                 <div className="hidden lg:block lg:w-[450px] xl:w-[500px] shrink-0">
-                                    <ESP323DViewer
-                                        componentName={board.name}
-                                        componentSlug={board.slug}
-                                        sketchfabId={visualizationData.sketchfabId}
-                                        compact={true}
-                                    />
+                                    <ModelViewer name={board.name} modelId={visualizationData.sketchfabId} compact />
                                 </div>
                             )}
                         </div>
@@ -136,11 +131,7 @@ export default async function ESP32BoardPage({ params }: { params: Promise<{ slu
                 {/* 3D Visualization (Mobile/Tablet - Below Hero) */}
                 {hasVisualization && (
                     <div className="lg:hidden">
-                        <ESP323DViewer
-                            componentName={board.name}
-                            componentSlug={board.slug}
-                            sketchfabId={visualizationData.sketchfabId}
-                        />
+                        <ModelViewer name={board.name} modelId={visualizationData.sketchfabId} />
                     </div>
                 )}
 
@@ -236,11 +227,11 @@ export default async function ESP32BoardPage({ params }: { params: Promise<{ slu
                                         rel="noopener noreferrer"
                                         className="flex items-start gap-3 group"
                                     >
-                                        <div className="flex-1">
+                                        <div className="min-w-0 flex-1">
                                             <h3 className={`font-semibold mb-1 group-hover:text-${themeColor}-600 dark:group-hover:text-${themeColor}-400 transition-colors`}>
                                                 {tutorial.title}
                                             </h3>
-                                            <p className="text-xs text-muted-foreground">{tutorial.url}</p>
+                                            <p className="break-all text-xs text-muted-foreground">{tutorial.url}</p>
                                         </div>
                                         <ExternalLink className={`h-4 w-4 text-muted-foreground group-hover:text-${themeColor}-600 dark:group-hover:text-${themeColor}-400 shrink-0 mt-1`} />
                                     </a>

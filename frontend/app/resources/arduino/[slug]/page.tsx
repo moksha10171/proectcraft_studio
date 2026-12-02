@@ -11,8 +11,8 @@ import { notFound } from "next/navigation"
 import arduinoData from "@/data/resources/arduino-resources.json"
 import { Metadata } from "next"
 import { CodeSnippet } from "@/components/code-snippet"
-import { Arduino3DViewer } from "@/components/arduino-3d-viewer"
-import { get3DData, has3DVisualization } from "@/lib/arduino-3d-models"
+import { ModelViewer } from "@/components/model-viewer"
+import { get3DData } from "@/lib/arduino-3d-models"
 import { ArticleSchema } from "@/components/seo/json-ld"
 
 type ComponentData = typeof arduinoData.boards[0] | typeof arduinoData.components[0]
@@ -59,7 +59,7 @@ export default async function ArduinoComponentPage({ params }: { params: Promise
 
     // Get 3D visualization data
     const visualizationData = get3DData(component.slug)
-    const hasVisualization = has3DVisualization(component.slug)
+    const hasVisualization = !!visualizationData.sketchfabId
 
     // Use provided images or fallback to placeholder
 
@@ -135,12 +135,7 @@ export default async function ArduinoComponentPage({ params }: { params: Promise
                             {/* Right: 3D Visualizer (Large Screens Only) */}
                             {hasVisualization && (
                                 <div className="hidden lg:block lg:w-[450px] xl:w-[500px] shrink-0">
-                                    <Arduino3DViewer
-                                        componentName={component.name}
-                                        componentSlug={component.slug}
-                                        sketchfabId={visualizationData.sketchfabId}
-                                        compact={true}
-                                    />
+                                    <ModelViewer name={component.name} modelId={visualizationData.sketchfabId} compact />
                                 </div>
                             )}
                         </div>
@@ -150,11 +145,7 @@ export default async function ArduinoComponentPage({ params }: { params: Promise
                 {/* 3D Visualization (Mobile/Tablet - Below Hero) */}
                 {hasVisualization && (
                     <div className="lg:hidden">
-                        <Arduino3DViewer
-                            componentName={component.name}
-                            componentSlug={component.slug}
-                            sketchfabId={visualizationData.sketchfabId}
-                        />
+                        <ModelViewer name={component.name} modelId={visualizationData.sketchfabId} />
                     </div>
                 )}
 
@@ -271,18 +262,18 @@ export default async function ArduinoComponentPage({ params }: { params: Promise
                             <h2 className="text-2xl font-bold mb-6">Learning Resources & Tutorials</h2>
                             <div className="grid gap-4 sm:grid-cols-2">
                                 {component.tutorials.map((tutorial, index) => (
-                                    <Card key={index} className="p-5 hover:border-teal-500/50 transition-colors">
+                                    <Card key={index} className="min-w-0 p-6 hover:border-teal-500/50 transition-colors">
                                         <a
                                             href={tutorial.url}
                                             target="_blank"
                                             rel="noopener noreferrer"
                                             className="flex items-start gap-3 group touch-action-manipulation active:scale-[0.98]"
                                         >
-                                            <div className="flex-1">
+                                            <div className="min-w-0 flex-1">
                                                 <h3 className="font-semibold mb-1 group-hover:text-teal-600 dark:group-hover:text-teal-400 transition-colors">
                                                     {tutorial.title}
                                                 </h3>
-                                                <p className="text-xs text-muted-foreground">{tutorial.url}</p>
+                                                <p className="break-all text-xs text-muted-foreground">{tutorial.url}</p>
                                             </div>
                                             <ExternalLink className="h-4 w-4 text-muted-foreground group-hover:text-teal-600 dark:group-hover:text-teal-400 shrink-0 mt-1" />
                                         </a>

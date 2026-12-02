@@ -26,10 +26,10 @@ export function ProjectActions({
     return (
         <>
             <div className="flex flex-wrap gap-3">
-                <OpenInStudio slug={projectSlug} size="lg" className="rounded-xl h-12 px-6 touch-action-manipulation active:scale-[0.98]" />
+                <OpenInStudio slug={projectSlug} size="lg" className="h-12 px-6 touch-action-manipulation active:scale-[0.98]" />
 
-                <Button variant="outline" size="lg" asChild className="rounded-xl h-12 px-6 bg-transparent touch-action-manipulation active:scale-[0.98] border-primary/20 hover:bg-primary/5 hover:border-primary/50 text-foreground">
-                    <a href={downloadUrl} target="_blank" rel="noopener noreferrer">Download source</a>
+                <Button variant="outline" size="lg" asChild className="h-12 px-6 bg-transparent touch-action-manipulation active:scale-[0.98] border-primary/20 hover:bg-primary/5 hover:border-primary/50 text-foreground">
+                    <a href={downloadUrl} target="_blank" rel="noopener noreferrer">Download Source</a>
                 </Button>
 
                 <BookmarkButton
@@ -39,7 +39,7 @@ export function ProjectActions({
                     url={projectUrl}
                     variant="outline"
                     size="lg"
-                    className="rounded-xl h-12 px-6 bg-transparent touch-action-manipulation active:scale-[0.98]"
+                    className="h-12 px-6 bg-transparent touch-action-manipulation active:scale-[0.98]"
                     showLabel
                 />
 
@@ -48,7 +48,7 @@ export function ProjectActions({
                         variant="outline"
                         size="lg"
                         asChild
-                        className="rounded-xl h-12 px-6 bg-transparent touch-action-manipulation active:scale-[0.98]"
+                        className="h-12 px-6 bg-transparent touch-action-manipulation active:scale-[0.98]"
                     >
                         <Link href={`/categories/${categorySlug}`}>
                             Explore {categoryName}

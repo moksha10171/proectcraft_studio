@@ -52,14 +52,14 @@ function CategoryProjectCard({ project, categoryIcon }: { project: APIProject, c
           </div>
           <div className="flex flex-col items-end gap-1.5">
             {project.featured === 1 && (
-              <Badge className="bg-amber-700 text-white text-[10px] px-2 py-0.5">
+              <Badge className="bg-amber-700 text-white text-xs px-2 py-0.5">
                 <Star className="h-3 w-3 mr-1" fill="currentColor" />
                 Featured
               </Badge>
             )}
             <Badge
               variant="secondary"
-              className={`text-white text-[10px] px-2 py-0.5 ${getDifficultyColor(project.difficulty)}`}
+              className={`text-white text-xs px-2 py-0.5 ${getDifficultyColor(project.difficulty)}`}
             >
               {project.difficulty}
             </Badge>
@@ -79,7 +79,7 @@ function CategoryProjectCard({ project, categoryIcon }: { project: APIProject, c
         {project.technologies && project.technologies.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
             {project.technologies.slice(0, 4).map((tech) => (
-              <Badge key={tech} variant="secondary" className="text-[10px] px-2 py-0.5 rounded-full">
+              <Badge key={tech} variant="secondary" className="text-xs px-2 py-0.5 rounded-full">
                 {tech}
               </Badge>
             ))}
@@ -87,13 +87,13 @@ function CategoryProjectCard({ project, categoryIcon }: { project: APIProject, c
         )}
 
         <div className="flex items-center gap-2 pt-2">
-          <Button asChild size="sm" className="flex-1 rounded-xl h-9 text-xs">
+          <Button asChild size="sm" className="flex-1 h-9 text-xs">
             <Link href={`/projects/${project.slug}`}>
               View Project
               <ArrowRight className="ml-1 h-3.5 w-3.5" />
             </Link>
           </Button>
-          <Button asChild variant="outline" size="sm" className="rounded-xl h-9 px-3">
+          <Button asChild variant="outline" size="sm" className="h-9 px-3">
             <a href={downloadUrl} target="_blank" rel="noopener noreferrer" aria-label={`Download ${project.title} (opens in new tab)`}>
               <Download className="h-3.5 w-3.5" aria-hidden="true" />
               <ExternalLink className="ml-1 h-3 w-3" aria-hidden="true" />

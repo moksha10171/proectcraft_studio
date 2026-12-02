@@ -57,6 +57,8 @@ const nextConfig = {
               "style-src 'self' 'unsafe-inline'",
               "img-src 'self' data: https: blob:",
               "font-src 'self' data:",
+              // 3D board models are embedded from Sketchfab only after the visitor asks to load one.
+              "frame-src https://sketchfab.com",
               "connect-src 'self' https://generativelanguage.googleapis.com https://api.groq.com https://api.openai.com https://api.anthropic.com",
             ].join('; '),
           },

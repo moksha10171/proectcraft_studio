@@ -1,3 +1,4 @@
+import { StudioCta } from "@/components/studio-cta"
 import { Header } from "@/components/header"
 import { Footer } from "@/components/footer"
 import { BottomNavigation } from "@/components/bottom-navigation"
@@ -118,54 +119,8 @@ export default function ESP32ResourcesPage() {
                     </div>
                 </section>
 
-                {/* Virtual Testing CTA */}
-                <section className="border-b border-border bg-gradient-to-br from-accent/10 via-accent/5 to-transparent">
-                    <div className="container mx-auto px-6 sm:px-8 lg:px-12 xl:px-16 py-16">
-                        <div className="mx-auto max-w-4xl">
-                            <div className="grid gap-8 md:grid-cols-2 items-center">
-                                <div>
-                                    <Badge className="mb-4 bg-accent/10 text-accent border-accent/20">
-                                        💡 IoT Development Made Easy
-                                    </Badge>
-                                    <h2 className="mb-4 text-3xl font-bold">Test WiFi/BT Projects Virtually</h2>
-                                    <p className="mb-6 text-lg text-muted-foreground leading-relaxed">
-                                        Simulate ESP32/ESP8266 IoT projects in our AI Studio. Test wireless connectivity, validate code, and optimize power consumption before deploying to actual hardware.
-                                    </p>
-                                    <Link href="/studio">
-                                        <Badge className="cursor-pointer bg-accent hover:bg-accent/90 text-accent-foreground px-6 py-3 text-sm font-medium inline-flex items-center gap-2 touch-action-manipulation active:scale-[0.98] transition-all">
-                                            Try AI Studio - Free
-                                            <Wifi className="h-4 w-4" />
-                                        </Badge>
-                                    </Link>
-                                </div>
-                                <div className="rounded-2xl border border-accent/20 bg-card p-6">
-                                    <h3 className="font-bold mb-4 flex items-center gap-2">
-                                        <Zap className="h-5 w-5 text-accent" />
-                                        Why Simulate IoT First?
-                                    </h3>
-                                    <ul className="space-y-3 text-sm">
-                                        <li className="flex items-start gap-2">
-                                            <span className="text-green-600 font-bold shrink-0">✓</span>
-                                            <span>Test WiFi/Bluetooth code without network setup</span>
-                                        </li>
-                                        <li className="flex items-start gap-2">
-                                            <span className="text-green-600 font-bold shrink-0">✓</span>
-                                            <span>Optimize power consumption for battery projects</span>
-                                        </li>
-                                        <li className="flex items-start gap-2">
-                                            <span className="text-green-600 font-bold shrink-0">✓</span>
-                                            <span>Debug IoT protocols before hardware deployment</span>
-                                        </li>
-                                        <li className="flex items-start gap-2">
-                                            <span className="text-green-600 font-bold shrink-0">✓</span>
-                                            <span>Save money by validating project feasibility first</span>
-                                        </li>
-                                    </ul>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </section>
+                <StudioCta title="ESP32 Is Not Simulated Yet" text="Use these references with the ESP32 Arduino core or PlatformIO. Studio currently simulates the Arduino Uno and Raspberry Pi Python."
+                    points={["No ESP32 or ESP8266 compilation or simulation in Studio today", "Wi-Fi and Bluetooth behaviour is not modelled anywhere in this project", "Check pin voltage limits: these boards use 3.3 V logic", "Contributions for an ESP32 engine are welcome on GitHub"]} />
 
                 {/* ESP8266 Boards */}
                 <section className="border-b border-border bg-muted/30">

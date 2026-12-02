@@ -43,7 +43,7 @@ function RelatedProjectCard({ project }: { project: APIProject }) {
         {project.shortDescription || project.description}
       </p>
       <div className="flex items-center gap-3 mt-3 text-xs text-muted-foreground">
-        <Badge variant="outline" className={`text-[10px] ${getDifficultyColor(project.difficulty)}`}>
+        <Badge variant="outline" className={`text-xs ${getDifficultyColor(project.difficulty)}`}>
           {project.difficulty}
         </Badge>
       </div>
@@ -288,9 +288,9 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
         {/* Content Sections */}
         <div className="container mx-auto px-6 sm:px-8 lg:px-12 xl:px-16 py-10">
           <div className="mx-auto max-w-6xl">
-            <div className="grid gap-8 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
               {/* Main Content */}
-              <div className="lg:col-span-2 space-y-8">
+              <div className="min-w-0 space-y-8 lg:col-span-2">
                 {/* Prerequisites */}
                 {project.prerequisites && project.prerequisites.length > 0 && (
                   <section className="rounded-2xl border border-border bg-card p-6">
@@ -381,7 +381,7 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
                     downloadUrl={downloadUrl}
                     variant="default"
                     size="default"
-                    className="w-full rounded-xl touch-action-manipulation active:scale-[0.98]"
+                    className="w-full touch-action-manipulation active:scale-[0.98]"
                   >
                     Download Now
                   </DownloadButton>
@@ -393,11 +393,11 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
                     <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-accent/10">
                       <Zap className="h-5 w-5 text-accent" />
                     </div>
-                    <h3 className="font-semibold mb-2">Open it in Studio</h3>
+                    <h3 className="font-semibold mb-2">Open It in Studio</h3>
                     <p className="text-sm text-muted-foreground mb-4">
                       Open it as a Studio project to build or check it, run it in the simulator and inspect the signals. A simulation is not a substitute for testing on hardware.
                     </p>
-                    <OpenInStudio slug={project.slug} variant="outline" className="w-full rounded-xl touch-action-manipulation active:scale-[0.98] bg-transparent" />
+                    <OpenInStudio slug={project.slug} variant="outline" className="w-full touch-action-manipulation active:scale-[0.98] bg-transparent" />
                   </div>
                 )}
               </div>

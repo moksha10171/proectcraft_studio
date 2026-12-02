@@ -15,7 +15,7 @@ export function ThemeToggle() {
 
   if (!mounted) {
     return (
-      <Button variant="ghost" size="icon" aria-label="Toggle theme" className="rounded-xl h-11 w-11 min-h-[44px] min-w-[44px]" disabled>
+      <Button variant="ghost" size="icon" aria-label="Toggle Theme" className="h-11 w-11 min-h-[44px] min-w-[44px]" disabled>
         <div className="h-5 w-5 rounded-full bg-muted skeleton-pulse" />
       </Button>
     )

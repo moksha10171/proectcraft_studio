@@ -28,15 +28,15 @@ const faqs = [
   },
   {
     question: "What is ProjectCraft Studio?",
-    answer: "A workbench for small embedded experiments: a code editor, the real Arduino compiler, an in-browser Arduino Uno emulator, a circuit connection editor, signal and serial views, run comparison, and portable experiment bundles.",
+    answer: "A workbench for small embedded projects: a code editor, the real Arduino compiler, in-browser simulation of the Uno and Raspberry Pi GPIO, a circuit editor, signal, plotter and serial views, run comparison and portable project bundles.",
   },
   {
     question: "Which boards are supported?",
-    answer: "Uno, classic Nano and Mega 2560 compile through Arduino CLI. Only the Uno is emulated (AVR8js: GPIO, timers, ADC and serial). Raspberry Pi Python projects get a syntax check without executing the script. ESP32 and Pico execution, flashing and physical serial capture are not implemented.",
+    answer: "Uno, classic Nano and Mega 2560 compile through Arduino CLI. The Uno runs in AVR8js (GPIO, timers, ADC and serial), and Raspberry Pi Python runs in the browser against a simulated RPi.GPIO and gpiozero. ESP32 and Pico simulation, flashing and physical serial capture are not implemented.",
   },
   {
-    question: "How accurate is the emulator?",
-    answer: "It runs your actual compiled firmware on an emulated ATmega328P, so GPIO timing, serial text and button input reflect the program. It does not model analog electrical behaviour, other chips or external devices beyond the supported parts, and it is not hardware validation.",
+    question: "How accurate is the simulation?",
+    answer: "On the Uno it runs your compiled firmware on an emulated ATmega328P, so pin timing and serial text reflect the program. On Raspberry Pi it models the GPIO libraries on a virtual clock, not Linux. Neither models analog electrical behaviour or devices beyond the supported parts, and neither is hardware validation.",
   },
   {
     question: "Can I use Studio without AI?",
@@ -44,7 +44,7 @@ const faqs = [
   },
   {
     question: "How do I enable AI features?",
-    answer: "Open Studio → Assistant → Configure AI providers and add Gemini, Groq, OpenAI, Anthropic or a compatible local server, or set GEMINI_API_KEY / GROQ_API_KEY in frontend/.env.local and restart the backend.",
+    answer: "In Studio, open the Assistant, choose Configure AI Providers and add Gemini, Groq, OpenAI, Anthropic or a compatible local server, or set GEMINI_API_KEY / GROQ_API_KEY in frontend/.env.local and restart the backend.",
   },
   {
     question: "Who pays for AI usage?",
@@ -97,10 +97,10 @@ export default function FAQPage() {
             <div className="mt-12 text-center space-y-4">
               <p className="text-muted-foreground">Still have questions?</p>
               <div className="flex flex-wrap justify-center gap-3">
-                <Button asChild variant="outline" className="rounded-xl">
-                  <Link href="/#setup-guide">Setup guide</Link>
+                <Button asChild variant="outline">
+                  <Link href="/#setup-guide">Setup Guide</Link>
                 </Button>
-                <Button asChild className="rounded-xl">
+                <Button asChild>
                   <Link href="/studio">Open Studio</Link>
                 </Button>
               </div>

@@ -11,8 +11,8 @@ import { notFound } from "next/navigation"
 import raspberryPiData from "@/data/resources/raspberry-pi-resources.json"
 import { Metadata } from "next"
 import { CodeSnippet } from "@/components/code-snippet"
-import { RaspberryPi3DViewer } from "@/components/raspberry-pi-3d-viewer"
-import { getRaspberryPi3DData, hasRaspberryPi3DVisualization } from "@/lib/raspberry-pi-3d-models"
+import { ModelViewer } from "@/components/model-viewer"
+import { getRaspberryPi3DData } from "@/lib/raspberry-pi-3d-models"
 import { ArticleSchema } from "@/components/seo/json-ld"
 
 type ComponentData = typeof raspberryPiData.boards[0] | typeof raspberryPiData.components[0]
@@ -54,7 +54,7 @@ export default async function RaspberryPiComponentPage({ params }: { params: Pro
 
     // Get 3D visualization data
     const visualizationData = getRaspberryPi3DData(component.slug)
-    const hasVisualization = hasRaspberryPi3DVisualization(component.slug)
+    const hasVisualization = !!visualizationData.sketchfabId
 
     // Use provided images or fallback to placeholder
 
@@ -123,12 +123,7 @@ export default async function RaspberryPiComponentPage({ params }: { params: Pro
                             {/* Right: 3D Visualizer (Large Screens Only) */}
                             {hasVisualization && (
                                 <div className="hidden lg:block lg:w-[450px] xl:w-[500px] shrink-0">
-                                    <RaspberryPi3DViewer
-                                        componentName={component.name}
-                                        componentSlug={component.slug}
-                                        sketchfabId={visualizationData.sketchfabId}
-                                        compact={true}
-                                    />
+                                    <ModelViewer name={component.name} modelId={visualizationData.sketchfabId} compact />
                                 </div>
                             )}
                         </div>
@@ -138,11 +133,7 @@ export default async function RaspberryPiComponentPage({ params }: { params: Pro
                 {/* 3D Visualization (Mobile/Tablet - Below Hero) */}
                 {hasVisualization && (
                     <div className="lg:hidden">
-                        <RaspberryPi3DViewer
-                            componentName={component.name}
-                            componentSlug={component.slug}
-                            sketchfabId={visualizationData.sketchfabId}
-                        />
+                        <ModelViewer name={component.name} modelId={visualizationData.sketchfabId} />
                     </div>
                 )}
 
@@ -240,7 +231,7 @@ export default async function RaspberryPiComponentPage({ params }: { params: Pro
                             <h2 className="text-2xl font-bold mb-6">Learning Resources & Tutorials</h2>
                             <div className="grid gap-4 sm:grid-cols-2">
                                 {component.tutorials.map((tutorial, index) => (
-                                    <Card key={index} className="p-5 hover:border-rose-500/50 transition-colors">
+                                    <Card key={index} className="min-w-0 p-6 hover:border-rose-500/50 transition-colors">
                                         <a
                                             href={tutorial.url}
                                             target="_blank"
@@ -248,11 +239,11 @@ export default async function RaspberryPiComponentPage({ params }: { params: Pro
                                             className="flex items-start gap-3 group"
                                             aria-label={`Open ${tutorial.title} tutorial in new tab`}
                                         >
-                                            <div className="flex-1">
+                                            <div className="min-w-0 flex-1">
                                                 <h3 className="font-semibold mb-1 group-hover:text-rose-600 dark:group-hover:text-rose-400 transition-colors">
                                                     {tutorial.title}
                                                 </h3>
-                                                <p className="text-xs text-muted-foreground">{tutorial.url}</p>
+                                                <p className="break-all text-xs text-muted-foreground">{tutorial.url}</p>
                                             </div>
                                             <ExternalLink className="h-4 w-4 text-muted-foreground group-hover:text-rose-600 dark:group-hover:text-rose-400 shrink-0 mt-1" />
                                         </a>

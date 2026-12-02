@@ -37,7 +37,8 @@ export default function CookiesPage() {
               <h2 className="text-xl font-semibold mb-4">No Cookies</h2>
               <p className="text-muted-foreground leading-relaxed">
                 ProjectCraft does not set cookies, and it includes no analytics or advertising scripts. A proxy, host or
-                service that you add in front of your own deployment may set cookies of its own.
+                service that you add in front of your own deployment may set cookies of its own. Some hardware pages offer
+                a 3D model hosted by Sketchfab; nothing is loaded from Sketchfab unless you choose to load it.
               </p>
             </section>
 

@@ -17,12 +17,12 @@ export function Footer() {
               <Logo />
             </Link>
             <p className="text-pretty text-sm leading-relaxed text-muted-foreground">
-              Self-hosted Arduino workbench. Build with the real compiler, run Uno firmware in the browser, inspect signals and export reproducible experiments. AI is optional.
+              A self-hosted workbench for Arduino and Raspberry Pi. Build, simulate, inspect signals and share reproducible projects. AI is optional.
             </p>
             <div className="rounded-xl border border-primary/20 bg-primary/5 p-4 space-y-2">
               <p className="text-sm font-medium text-foreground flex items-center gap-2">
                 <Key className="h-4 w-4 text-primary" />
-                Optional AI, your keys
+                Optional AI, Your Keys
               </p>
               <p className="text-xs text-muted-foreground leading-relaxed">
                 Set <code className="rounded bg-muted px-1">GEMINI_API_KEY</code> or{" "}
@@ -34,7 +34,7 @@ export function Footer() {
               href={APP_CONFIG.githubUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-muted text-muted-foreground transition-smooth hover:bg-primary hover:text-primary-foreground"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-lg bg-muted text-muted-foreground transition-smooth hover:bg-primary hover:text-primary-foreground"
               aria-label="View source on GitHub"
             >
               <Github className="h-4 w-4" />
@@ -43,14 +43,14 @@ export function Footer() {
 
           <div>
             <h3 className="mb-4 text-sm font-semibold">Learn</h3>
-            <ul className="space-y-3 text-sm">
+            <ul className="space-y-1 text-sm">
               <li>
-                <Link href="/studio" className="text-muted-foreground transition-colors hover:text-primary inline-flex items-center gap-1.5">
+                <Link href="/studio" className="inline-flex min-h-8 items-center gap-1.5 text-muted-foreground transition-colors hover:text-primary">
                   Studio <BetaBadge size="sm" />
                 </Link>
               </li>
-              <li><Link href="/projects" className="text-muted-foreground transition-colors hover:text-primary">Projects</Link></li>
-              <li><Link href="/resources" className="text-muted-foreground transition-colors hover:text-primary">Resources</Link></li>
+              <li><Link href="/projects" className="inline-flex min-h-8 items-center text-muted-foreground transition-colors hover:text-primary">Projects</Link></li>
+              <li><Link href="/resources" className="inline-flex min-h-8 items-center text-muted-foreground transition-colors hover:text-primary">Resources</Link></li>
             </ul>
           </div>
 
@@ -59,12 +59,12 @@ export function Footer() {
               <BookOpen className="h-4 w-4" />
               Self-Host
             </h3>
-            <ul className="space-y-3 text-sm">
-              <li><Link href="/#setup-guide" className="text-muted-foreground transition-colors hover:text-primary">Setup Guide</Link></li>
-              <li><a href="/api/health" className="text-muted-foreground transition-colors hover:text-primary">Health Check</a></li>
-              <li><Link href="/faq" className="text-muted-foreground transition-colors hover:text-primary">FAQ</Link></li>
+            <ul className="space-y-1 text-sm">
+              <li><Link href="/#setup-guide" className="inline-flex min-h-8 items-center text-muted-foreground transition-colors hover:text-primary">Setup Guide</Link></li>
+              <li><a href="/api/health" className="inline-flex min-h-8 items-center text-muted-foreground transition-colors hover:text-primary">Health Check</a></li>
+              <li><Link href="/faq" className="inline-flex min-h-8 items-center text-muted-foreground transition-colors hover:text-primary">FAQ</Link></li>
               <li>
-                <Link href={`${APP_CONFIG.githubUrl}/issues`} target="_blank" rel="noopener noreferrer" className="text-muted-foreground transition-colors hover:text-primary">
+                <Link href={`${APP_CONFIG.githubUrl}/issues`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-8 items-center text-muted-foreground transition-colors hover:text-primary">
                   GitHub Issues
                 </Link>
               </li>
@@ -73,14 +73,14 @@ export function Footer() {
 
           <div>
             <h3 className="mb-4 text-sm font-semibold">Legal</h3>
-            <ul className="space-y-3 text-sm">
-              <li><Link href="/privacy" className="text-muted-foreground transition-colors hover:text-primary">Privacy</Link></li>
-              <li><Link href="/terms" className="text-muted-foreground transition-colors hover:text-primary">Terms</Link></li>
-              <li><Link href="/cookies" className="text-muted-foreground transition-colors hover:text-primary">Cookies</Link></li>
+            <ul className="space-y-1 text-sm">
+              <li><Link href="/privacy" className="inline-flex min-h-8 items-center text-muted-foreground transition-colors hover:text-primary">Privacy</Link></li>
+              <li><Link href="/terms" className="inline-flex min-h-8 items-center text-muted-foreground transition-colors hover:text-primary">Terms</Link></li>
+              <li><Link href="/cookies" className="inline-flex min-h-8 items-center text-muted-foreground transition-colors hover:text-primary">Cookies</Link></li>
               <li>
                 <ReportIssueDialog
                   trigger={
-                    <button className="text-muted-foreground transition-colors hover:text-primary text-left">
+                    <button type="button" className="inline-flex min-h-8 items-center text-left text-muted-foreground transition-colors hover:text-primary">
                       Report Issue
                     </button>
                   }

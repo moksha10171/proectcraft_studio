@@ -1,3 +1,4 @@
+import { StudioCta } from "@/components/studio-cta"
 import { Header } from "@/components/header"
 import { Footer } from "@/components/footer"
 import { BottomNavigation } from "@/components/bottom-navigation"
@@ -174,54 +175,8 @@ export default function RaspberryPiResourcesPage() {
                     )
                 })}
 
-                {/* Test Virtually First Section */}
-                <section className="border-b border-border bg-gradient-to-br from-accent/10 via-accent/5 to-transparent">
-                    <div className="container mx-auto px-6 sm:px-8 lg:px-12 xl:px-16 py-16">
-                        <div className="mx-auto max-w-4xl">
-                            <div className="grid gap-8 md:grid-cols-2 items-center">
-                                <div>
-                                    <Badge className="mb-4 bg-accent/10 text-accent border-accent/20">
-                                        💡 Smart Development
-                                    </Badge>
-                                    <h2 className="mb-4 text-3xl font-bold">Test GPIO Projects Virtually</h2>
-                                    <p className="mb-6 text-lg text-muted-foreground leading-relaxed">
-                                        Use our AI Studio to simulate Raspberry Pi GPIO projects. Test Python code, verify pin configurations, and debug before connecting real hardware. Build with confidence.
-                                    </p>
-                                    <Link href="/studio">
-                                        <Badge className="cursor-pointer bg-accent hover:bg-accent/90 text-accent-foreground px-6 py-3 text-sm font-medium inline-flex items-center gap-2 touch-action-manipulation active:scale-[0.98] transition-all">
-                                            Try AI Studio - Free
-                                            <Microchip className="h-4 w-4" />
-                                        </Badge>
-                                    </Link>
-                                </div>
-                                <div className="rounded-2xl border border-accent/20 bg-card p-6">
-                                    <h3 className="font-bold mb-4 flex items-center gap-2">
-                                        <Microchip className="h-5 w-5 text-accent" />
-                                        Benefits
-                                    </h3>
-                                    <ul className="space-y-3 text-sm">
-                                        <li className="flex items-start gap-2">
-                                            <span className="text-green-600 font-bold shrink-0">✓</span>
-                                            <span>Test GPIO configurations without risking hardware damage</span>
-                                        </li>
-                                        <li className="flex items-start gap-2">
-                                            <span className="text-green-600 font-bold shrink-0">✓</span>
-                                            <span>Verify Python code before running on actual Pi</span>
-                                        </li>
-                                        <li className="flex items-start gap-2">
-                                            <span className="text-green-600 font-bold shrink-0">✓</span>
-                                            <span>Learn and experiment safely with virtual HATs</span>
-                                        </li>
-                                        <li className="flex items-start gap-2">
-                                            <span className="text-green-600 font-bold shrink-0">✓</span>
-                                            <span>Save money by testing before buying accessories</span>
-                                        </li>
-                                    </ul>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </section>
+                <StudioCta title="Try GPIO Scripts in Studio" text="Run RPi.GPIO and gpiozero scripts in your browser against a simulated GPIO header and inspect what each pin did."
+                    points={["LED, PWM, button, buzzer and servo classes are simulated", "Pin activity is measured in the signal analyzer", "No Linux, threads, I2C or SPI, so HAT libraries do not run", "A simulation is not a substitute for testing on a real Raspberry Pi"]} />
 
                 {/* Getting Started Section */}
                 <section className="bg-rose-500/5">
@@ -236,7 +191,6 @@ export default function RaspberryPiResourcesPage() {
                                 <Badge variant="outline" className="px-4 py-2">GPIO Specifications</Badge>
                                 <Badge variant="outline" className="px-4 py-2">Python Examples</Badge>
                                 <Badge variant="outline" className="px-4 py-2">Installation Guides</Badge>
-                                <Badge variant="outline" className="px-4 py-2">Virtual Testing</Badge>
                                 <Badge variant="outline" className="px-4 py-2">Tutorials & Projects</Badge>
                             </div>
                         </div>

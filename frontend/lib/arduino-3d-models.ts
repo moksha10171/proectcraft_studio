@@ -48,19 +48,12 @@ export const SKETCHFAB_MODELS: Record<string, string | undefined> = {
   // ==================== ARDUINO BOARDS (Verified) ====================
   "arduino-uno": "943bae9bb86842408fc718b6e4c92ddb",
   "arduino-uno-r3": "837b21560cbb4468b03861f0db6ab4a6", // SMD version
-  "arduino-uno-r4-wifi": "943bae9bb86842408fc718b6e4c92ddb", // placeholder
-  "arduino-uno-r4-minima": "943bae9bb86842408fc718b6e4c92ddb", // placeholder
   "arduino-nano": "a1f51d99f74a4311af5db9f4b7ebdd3c",
   "arduino-nano-every": "6753fa6843c84931a5fc8c734cc4c819",
-  "arduino-nano-33-iot": "a1f51d99f74a4311af5db9f4b7ebdd3c", // placeholder
   "arduino-nano-33-ble": "7c8f5410a1df4592b7dcd003e5dda845", // ✅ Arduino Nano 33 BLE (Sketchfab)
   "arduino-nano-33-ble-sense": "a50f2e2bf81041c7a0e2e8b34a65b238", // ✅ Arduino Nano 33 BLE SENSE (Sketchfab)
   "arduino-micro": "0fa81cb46f6f4abd8a109296ec5a71cd",
   "arduino-leonardo": "8a466903cbdb4677853c1b3adbd4a351",
-  "arduino-mega-2560": "943bae9bb86842408fc718b6e4c92ddb", // placeholder
-  "arduino-due": "943bae9bb86842408fc718b6e4c92ddb", // placeholder
-  "arduino-mkr-wifi-1010": "a1f51d99f74a4311af5db9f4b7ebdd3c", // placeholder
-  "arduino-portenta-h7": "943bae9bb86842408fc718b6e4c92ddb", // placeholder
   
   // ==================== SENSORS ====================
   // Temperature & Humidity Sensors

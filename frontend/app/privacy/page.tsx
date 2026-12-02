@@ -72,7 +72,7 @@ export default function PrivacyPage() {
             <section>
               <h2 className="text-xl font-semibold mb-4">Cookies</h2>
               <p className="text-muted-foreground leading-relaxed">
-                ProjectCraft sets no cookies. It keeps preferences, drafts and your AI settings in your browser&apos;s localStorage.
+                ProjectCraft sets no cookies. It keeps preferences, drafts and your AI settings in your browser&apos;s localStorage. A 3D board model, if you choose to load one, comes from Sketchfab under its own policy.
                 See our <a href="/cookies" className="text-primary underline underline-offset-2">Cookie Policy</a> for details.
               </p>
             </section>

@@ -40,7 +40,7 @@ export default function Error({
                             <RotateCcw className="mr-2 h-4 w-4" />
                             Try Again
                         </Button>
-                        <Button variant="outline" asChild className="rounded-xl h-11 px-6 bg-transparent touch-action-manipulation active:scale-[0.98]">
+                        <Button variant="outline" asChild className="h-11 px-6 bg-transparent touch-action-manipulation active:scale-[0.98]">
                             <Link href="/">
                                 Go Home
                             </Link>

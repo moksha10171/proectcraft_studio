@@ -1,3 +1,4 @@
+import { StudioCta } from "@/components/studio-cta"
 import { Header } from "@/components/header"
 import { Footer } from "@/components/footer"
 import { BottomNavigation } from "@/components/bottom-navigation"
@@ -174,54 +175,8 @@ export default function ArduinoResourcesPage() {
                     )
                 })}
 
-                {/* Test Virtually First Section */}
-                <section className="border-b border-border bg-gradient-to-br from-accent/10 via-accent/5 to-transparent">
-                    <div className="container mx-auto px-6 sm:px-8 lg:px-12 xl:px-16 py-16">
-                        <div className="mx-auto max-w-4xl">
-                            <div className="grid gap-8 md:grid-cols-2 items-center">
-                                <div>
-                                    <Badge className="mb-4 bg-accent/10 text-accent border-accent/20">
-                                        💡 Smart Workflow
-                                    </Badge>
-                                    <h2 className="mb-4 text-3xl font-bold">Test Before You Buy</h2>
-                                    <p className="mb-6 text-lg text-muted-foreground leading-relaxed">
-                                        Use our AI Studio to simulate Arduino projects virtually. Test your code, verify wiring, and debug issues before purchasing components. Save money, reduce waste, and build with confidence.
-                                    </p>
-                                    <Link href="/studio">
-                                        <Badge className="cursor-pointer bg-accent hover:bg-accent/90 text-accent-foreground px-6 py-3 text-sm font-medium inline-flex items-center gap-2 touch-action-manipulation active:scale-[0.98] transition-all">
-                                            Try AI Studio - Free
-                                            <Zap className="h-4 w-4" />
-                                        </Badge>
-                                    </Link>
-                                </div>
-                                <div className="rounded-2xl border border-accent/20 bg-card p-6">
-                                    <h3 className="font-bold mb-4 flex items-center gap-2">
-                                        <Zap className="h-5 w-5 text-accent" />
-                                        Why Test Virtually?
-                                    </h3>
-                                    <ul className="space-y-3 text-sm">
-                                        <li className="flex items-start gap-2">
-                                            <span className="text-green-600 font-bold shrink-0">✓</span>
-                                            <span>Catch wiring mistakes before damaging components</span>
-                                        </li>
-                                        <li className="flex items-start gap-2">
-                                            <span className="text-green-600 font-bold shrink-0">✓</span>
-                                            <span>Test code without buying hardware first</span>
-                                        </li>
-                                        <li className="flex items-start gap-2">
-                                            <span className="text-green-600 font-bold shrink-0">✓</span>
-                                            <span>Experiment with different components safely</span>
-                                        </li>
-                                        <li className="flex items-start gap-2">
-                                            <span className="text-green-600 font-bold shrink-0">✓</span>
-                                            <span>Learn and iterate faster than with physical hardware</span>
-                                        </li>
-                                    </ul>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </section>
+                <StudioCta title="Try It in Studio" text="Build Arduino sketches with the real compiler and run Uno firmware in the browser before you wire anything."
+                    points={["Compile for Uno, Nano and Mega with Arduino CLI", "Run Uno firmware with buttons, potentiometers, LEDs, a servo and a buzzer", "Measure pin timing and check the wiring against your sketch", "A simulation is not a substitute for testing on real hardware"]} />
 
                 {/* Getting Started Section */}
                 <section className="bg-teal-500/5">
@@ -229,15 +184,14 @@ export default function ArduinoResourcesPage() {
                         <div className="mx-auto max-w-3xl text-center">
                             <h2 className="mb-4 text-3xl font-bold">How to Use These Resources</h2>
                             <p className="mb-8 text-lg text-muted-foreground">
-                                Click on any component to view detailed specifications, wiring diagrams,
-                                code examples, and tutorials. All code is ready to copy and use in your projects.
+                                Select any component to see its specifications, wiring notes and code examples. Confirm
+                                pinouts and voltage limits against the manufacturer&apos;s documentation.
                             </p>
                             <div className="flex flex-wrap gap-3 justify-center">
                                 <Badge variant="outline" className="px-4 py-2">Complete Specifications</Badge>
                                 <Badge variant="outline" className="px-4 py-2">Wiring Diagrams</Badge>
                                 <Badge variant="outline" className="px-4 py-2">C++ Code Examples</Badge>
                                 <Badge variant="outline" className="px-4 py-2">Tutorials & Guides</Badge>
-                                <Badge variant="outline" className="px-4 py-2">Virtual Testing</Badge>
                             </div>
                         </div>
                     </div>

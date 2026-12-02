@@ -26,7 +26,7 @@ export function Header() {
   return (
     <>
       <header className="sticky top-0 z-50 w-full border-b border-border bg-background/95 backdrop-blur-md supports-[backdrop-filter]:bg-background/80">
-        <div className="container mx-auto flex h-16 items-center justify-between px-4">
+        <div className="container mx-auto flex h-16 items-center justify-between gap-2 px-3 sm:px-4">
           <div className="flex items-center gap-8">
             <Link href="/" aria-label="ProjectCraft - Home">
               <Logo />
@@ -40,7 +40,7 @@ export function Header() {
                     key={link.href}
                     href={link.href}
                     className={cn(
-                      "rounded-xl px-4 py-2 text-sm font-medium transition-smooth flex items-center gap-1.5",
+                      "flex min-h-10 items-center gap-1.5 rounded-lg px-4 text-sm font-medium transition-smooth",
                       isActive
                         ? "bg-primary/10 text-primary"
                         : "text-foreground/70 hover:bg-secondary hover:text-foreground"
@@ -55,9 +55,9 @@ export function Header() {
             </nav>
           </div>
 
-          <div className="flex items-center gap-1">
-            <Button variant="ghost" size="icon" asChild className="rounded-xl h-11 w-11 min-h-[44px] min-w-[44px] transition-smooth">
-              <Link href="/search" aria-label="Search projects">
+          <div className="flex items-center sm:gap-1">
+            <Button variant="ghost" size="icon" asChild className="h-11 w-11 min-h-[44px] min-w-[44px] transition-smooth">
+              <Link href="/search" aria-label="Search Projects">
                 <Search className="h-5 w-5" />
               </Link>
             </Button>
@@ -67,9 +67,9 @@ export function Header() {
             <Button
               variant="ghost"
               size="icon"
-              className="rounded-xl h-11 w-11 min-h-[44px] min-w-[44px] md:hidden transition-smooth"
+              className="h-11 w-11 min-h-[44px] min-w-[44px] md:hidden transition-smooth"
               onClick={openMobileNav}
-              aria-label="Open navigation menu"
+              aria-label="Open Navigation Menu"
               aria-expanded={mobileNavOpen}
               aria-controls="mobile-navigation"
             >
