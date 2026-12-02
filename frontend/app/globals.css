@@ -24,7 +24,7 @@
   --border: oklch(0.9 0.015 180);
   --input: oklch(0.9 0.015 180);
   --ring: oklch(0.48 0.14 180);
-  --radius: 0.875rem;
+  --radius: 0.5rem;
   --chart-1: oklch(0.48 0.14 180);
   --chart-2: oklch(0.55 0.12 150);
   --chart-3: oklch(0.52 0.1 210);
@@ -112,10 +112,13 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  /* One radius scale: 6px small, 8px controls, 12px cards, 16px dialogs, full pills. */
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.75rem;
+  --radius-2xl: 0.75rem;
+  --radius-3xl: 1rem;
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
@@ -137,34 +140,35 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
-  /* Better focus states for accessibility */
-  :focus-visible {
-    @apply outline-2 outline-offset-2 outline-primary;
+  /* Cursors say what an element does. (Tailwind's reset leaves buttons with the arrow cursor.) */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"],
+  summary,
+  select:not(:disabled),
+  label[for],
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled),
+  input[type="range"]:not(:disabled),
+  input[type="file"]:not(:disabled) {
+    cursor: pointer;
+  }
+  button:disabled,
+  input:disabled,
+  select:disabled,
+  textarea:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+  /* Keep every scrollable area visibly scrollable, in all browsers. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklab, var(--muted-foreground) 55%, transparent) transparent;
   }
 }
 
 /* Custom scrollbar with Material Design feel */
 @layer utilities {
-  .scrollbar-thin::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
-  }
-  .scrollbar-thin::-webkit-scrollbar-track {
-    background: transparent;
-  }
-  .scrollbar-thin::-webkit-scrollbar-thumb {
-    background: var(--muted-foreground);
-    opacity: 0.5;
-    border-radius: 4px;
-    border: 2px solid transparent;
-    background-clip: content-box;
-  }
-  .scrollbar-thin::-webkit-scrollbar-thumb:hover {
-    background: var(--foreground);
-    border: 2px solid transparent;
-    background-clip: content-box;
-  }
-
   /* Safe area padding for mobile devices */
   .safe-area-pb {
     padding-bottom: env(safe-area-inset-bottom, 0);
@@ -393,15 +397,6 @@
   }
 }
 
-/* Firefox-specific fixes */
-@-moz-document url-prefix() {
-  /* Firefox scrollbar styling */
-  * {
-    scrollbar-width: thin;
-    scrollbar-color: var(--muted-foreground) transparent;
-  }
-}
-
 /* Edge/IE-specific fixes (if needed) */
 @supports (-ms-ime-align: auto) {
   .edge-fix {
@@ -423,7 +418,6 @@
   :focus-visible {
     outline: 2px solid var(--primary);
     outline-offset: 2px;
-    border-radius: 4px;
   }
 
   /* Skip link visibility */
