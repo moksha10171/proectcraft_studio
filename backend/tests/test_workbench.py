@@ -251,3 +251,20 @@ def test_board_list_does_not_wait_for_the_compiler(client):
         response = client.get('/api/workbench/boards')
     assert response.status_code == 200
     assert [b['id'] for b in response.json()['boards']] == ['uno', 'nano', 'mega', 'pi4']
+
+
+def test_names_are_trimmed_single_spaced_and_never_blank(client):
+    created = client.post('/api/workbench/projects', json={'name': '  Blink   test \t two  '}).json()
+    assert created['name'] == 'Blink test two'
+    for blank in ('', '   ', '\n\t'):
+        assert client.post('/api/workbench/projects', json={'name': blank}).status_code == 422
+    assert client.post('/api/workbench/projects', json={'name': 'x' * 101}).status_code == 422
+    assert client.post('/api/workbench/projects', json={'name': '  ' + 'x' * 100 + '  '}).status_code == 200, 'length is checked after trimming'
+    content = {k: created[k] for k in ('name', 'boardId', 'coreVersion', 'files', 'circuit', 'dependencies', 'notes')}
+    content['name'] = ' Renamed    project '
+    content['notes'] = '  keeps   its   spacing  '
+    saved = client.put(f'/api/workbench/projects/{created["id"]}', json={'baseRevision': 1, 'content': content}).json()
+    assert saved['name'] == 'Renamed project' and saved['notes'] == '  keeps   its   spacing  '
+    for bad in (' lead.h', 'trail.h ', 'tab\tname.h'):
+        content['files'] = [{'name': bad, 'content': ''}]
+        assert client.put(f'/api/workbench/projects/{created["id"]}', json={'baseRevision': 2, 'content': content}).status_code == 422, repr(bad)

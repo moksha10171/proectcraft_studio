@@ -97,7 +97,7 @@ async def test_hand_over_verifies_a_draft_the_model_did_not_check(client):
                     {'text': 'Done.'})
     events, compile_mock = await run(project['id'], 'Comment the pin', script, compile_result=FAILED)
     assert compile_mock.await_count == 1
-    assert any(e['type'] == 'tool_call_start' and e['label'] == 'Verify proposal build' for e in events)
+    assert any(e['type'] == 'tool_call_start' and e['label'] == 'Verify Proposal Build' for e in events)
     verification = next(e['patch'] for e in events if e['type'] == 'patch_ready')['verification']
     assert verification['build']['status'] == 'failed'
     assert "sketch.ino:4:3: 'digitalWrit' was not declared" in verification['build']['summary']

@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.db.models import ExperimentProject, ExperimentRevision, ExperimentPatch, ExperimentRun, Workspace
 from app.config import PROJECTS_DIR
 from app.db import repo
-from app.domain.project import Source, Contract, ProjectContent, SaveProject, ProposedFiles, Diagnostic, Dependency, BOARDS
+from app.domain.project import Name, Source, Contract, ProjectContent, SaveProject, ProposedFiles, Diagnostic, Dependency, BOARDS
 from app.routes.projects import _get_projects
 from app.routes.studio import get_db
 from app.services.experiments import get_project, save_project, create_project, propose_files, decide_patch
@@ -20,7 +20,7 @@ router = APIRouter(prefix='/workbench', tags=['workbench'])
 
 
 class NewProject(Contract):
-    name: str = Field(min_length=1, max_length=100)
+    name: Name
     boardId: Literal['uno', 'nano', 'mega', 'pi4'] = 'uno'
     template: Literal['blink', 'button', 'dimmer', 'servo', 'buzzer', 'empty'] = 'blink'
 
@@ -205,32 +205,32 @@ pause()
 
 
 SERVO_PART = {'id': 'servo1', 'kind': 'servo', 'label': 'Servo', 'value': 'SG90', 'x': 480, 'y': 260}
-BUZZER_PART = {'id': 'buzzer1', 'kind': 'buzzer', 'label': 'Passive buzzer', 'x': 480, 'y': 180}
+BUZZER_PART = {'id': 'buzzer1', 'kind': 'buzzer', 'label': 'Passive Buzzer', 'x': 480, 'y': 180}
 
 
 def servo_nets(signal: str, *, ground: list[str] | None = None, supply: list[str] | None = None) -> list[dict]:
     return [{'id': 'supply', 'label': '5V', 'terminals': ['board:5V', 'servo1:VCC', *(supply or [])]},
             {'id': 'ground', 'label': 'Ground', 'terminals': ['board:GND', 'servo1:GND', *(ground or [])]},
-            {'id': 'signal', 'label': f'{signal} / servo signal', 'terminals': [f'board:{signal}', 'servo1:SIG']}]
+            {'id': 'signal', 'label': f'{signal} / Servo Signal', 'terminals': [f'board:{signal}', 'servo1:SIG']}]
 
 
 def buzzer_nets(signal: str) -> list[dict]:
-    return [{'id': 'signal', 'label': f'{signal} / buzzer', 'terminals': [f'board:{signal}', 'buzzer1:+']},
+    return [{'id': 'signal', 'label': f'{signal} / Buzzer', 'terminals': [f'board:{signal}', 'buzzer1:+']},
             {'id': 'ground', 'label': 'Ground', 'terminals': ['board:GND', 'buzzer1:-']}]
 
 
 def pi_template(body: NewProject):
     led_parts = [{'id': 'r1', 'kind': 'resistor', 'label': 'Resistor', 'value': '330 Ω', 'x': 470, 'y': 230},
                  {'id': 'led1', 'kind': 'led', 'label': 'LED', 'x': 470, 'y': 350}]
-    led_nets = [{'id': 'led_pin', 'label': 'GPIO17 / LED drive', 'terminals': ['board:GPIO17', 'r1:1']},
-                {'id': 'led', 'label': 'LED anode', 'terminals': ['r1:2', 'led1:A']}]
+    led_nets = [{'id': 'led_pin', 'label': 'GPIO17 / LED Drive', 'terminals': ['board:GPIO17', 'r1:1']},
+                {'id': 'led', 'label': 'LED Anode', 'terminals': ['r1:2', 'led1:A']}]
     code, parts, nets = PI_BLINK, led_parts, [*led_nets, {'id': 'ground', 'label': 'Ground', 'terminals': ['board:GND', 'led1:K']}]
     notes = ('Run the script: it executes in a Python simulation of RPi.GPIO and gpiozero on a virtual clock, so a one-second sleep takes no real time. '
              'Predict the blink frequency, then measure GPIO17 in Signals. This is not a Raspberry Pi: there is no Linux, threading, I2C or SPI.')
     if body.template == 'button':
         code = PI_BUTTON
-        parts = [{'id': 'button1', 'kind': 'button', 'label': 'Push button', 'x': 470, 'y': 110}, *led_parts]
-        nets = [*led_nets, {'id': 'button_pin', 'label': 'GPIO2 / input pull-up', 'terminals': ['board:GPIO2', 'button1:1']},
+        parts = [{'id': 'button1', 'kind': 'button', 'label': 'Push Button', 'x': 470, 'y': 110}, *led_parts]
+        nets = [*led_nets, {'id': 'button_pin', 'label': 'GPIO2 / Input Pull-Up', 'terminals': ['board:GPIO2', 'button1:1']},
                 {'id': 'ground', 'label': 'Ground', 'terminals': ['board:GND', 'button1:2', 'led1:K']}]
         notes = ('Hold the button in the circuit view while the script runs: GPIO2 is pulled to ground and the gpiozero callback lights the LED on GPIO17. '
                  'Compare the two pins in Signals. The simulation models the pull-up and callbacks, not contact bounce.')
@@ -255,8 +255,8 @@ def template(body: NewProject):
     circuit = {'parts': [], 'nets': []}
     if body.template == 'button':
         code = 'void setup() {\n  pinMode(2, INPUT_PULLUP);\n  pinMode(LED_BUILTIN, OUTPUT);\n  Serial.begin(9600);\n}\n\nvoid loop() {\n  const bool pressed = digitalRead(2) == LOW;\n  digitalWrite(LED_BUILTIN, pressed);\n  Serial.println(pressed ? "Pressed" : "Released");\n  delay(100);\n}\n'
-        circuit = {'parts': [{'id': 'button1', 'kind': 'button', 'label': 'Push button', 'x': 500, 'y': 140}],
-                   'nets': [{'id': 'input', 'label': 'D2 / input pull-up', 'terminals': ['board:D2', 'button1:1']},
+        circuit = {'parts': [{'id': 'button1', 'kind': 'button', 'label': 'Push Button', 'x': 500, 'y': 140}],
+                   'nets': [{'id': 'input', 'label': 'D2 / Input Pull-Up', 'terminals': ['board:D2', 'button1:1']},
                             {'id': 'ground', 'label': 'Ground', 'terminals': ['board:GND', 'button1:2']}]}
     if body.template == 'dimmer':
         code = DIMMER_SKETCH
@@ -265,15 +265,15 @@ def template(body: NewProject):
                              {'id': 'led1', 'kind': 'led', 'label': 'LED', 'x': 470, 'y': 350}],
                    'nets': [{'id': 'supply', 'label': '5V', 'terminals': ['board:5V', 'pot1:2']},
                             {'id': 'ground', 'label': 'Ground', 'terminals': ['board:GND', 'pot1:1', 'led1:K']},
-                            {'id': 'wiper', 'label': 'A0 / wiper', 'terminals': ['board:A0', 'pot1:W']},
+                            {'id': 'wiper', 'label': 'A0 / Wiper', 'terminals': ['board:A0', 'pot1:W']},
                             {'id': 'pwm', 'label': 'D9 / PWM', 'terminals': ['board:D9', 'r1:1']},
-                            {'id': 'led', 'label': 'LED anode', 'terminals': ['r1:2', 'led1:A']}]}
+                            {'id': 'led', 'label': 'LED Anode', 'terminals': ['r1:2', 'led1:A']}]}
     dependencies = []
     if body.template == 'servo':
         code = SERVO_SKETCH
         dependencies = [{'name': 'Servo', 'version': '1.3.0'}]
         circuit = {'parts': [{'id': 'pot1', 'kind': 'potentiometer', 'label': 'Potentiometer', 'value': '10 kΩ', 'x': 480, 'y': 110}, SERVO_PART],
-                   'nets': [*servo_nets('D9', ground=['pot1:1'], supply=['pot1:2']), {'id': 'wiper', 'label': 'A0 / wiper', 'terminals': ['board:A0', 'pot1:W']}]}
+                   'nets': [*servo_nets('D9', ground=['pot1:1'], supply=['pot1:2']), {'id': 'wiper', 'label': 'A0 / Wiper', 'terminals': ['board:A0', 'pot1:W']}]}
     if body.template == 'buzzer':
         code = BUZZER_SKETCH
         circuit = {'parts': [BUZZER_PART], 'nets': buzzer_nets('D8')}

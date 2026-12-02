@@ -4,9 +4,9 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import PurePosixPath
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator, field_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator, field_validator, BeforeValidator
 
 BOARDS = {
     'uno': {'name': 'Arduino Uno', 'mode': 'arduino', 'fqbn': 'arduino:avr:uno', 'clockHz': 16000000, 'emulator': 'avr8js-atmega328p', 'pins': [*[f'D{i}' for i in range(14)], *[f'A{i}' for i in range(6)], '5V', '3V3', 'GND']},
@@ -22,6 +22,15 @@ class Contract(BaseModel):
     model_config = ConfigDict(extra='forbid')
 
 
+def single_spaced(value):
+    """Names are trimmed and never hold runs of whitespace. Normalizing (not rejecting) keeps stored projects loadable."""
+    return ' '.join(value.split()) if isinstance(value, str) else value
+
+
+Name = Annotated[str, BeforeValidator(single_spaced), Field(min_length=1, max_length=100)]
+Label = Annotated[str, BeforeValidator(single_spaced), Field(max_length=100)]
+
+
 class Source(Contract):
     name: str = Field(min_length=1, max_length=200)
     content: str = Field(max_length=500_000)
@@ -31,6 +40,8 @@ class Source(Contract):
     @classmethod
     def safe_path(cls, value: str) -> str:
         p = PurePosixPath(value)
+        if value != value.strip() or any(ord(c) < 32 for c in value):
+            raise ValueError('A file name cannot start or end with a space or contain control characters')
         if p.is_absolute() or '..' in p.parts or '\\' in value or ':' in value or str(p) in ('', '.') or str(p) != value:
             raise ValueError('Use a normalized relative project path')
         return value
@@ -39,7 +50,7 @@ class Source(Contract):
 class Part(Contract):
     id: str = Field(pattern=r'^[a-z][a-z0-9_-]{0,40}$')
     kind: Literal['led', 'resistor', 'button', 'potentiometer', 'servo', 'buzzer']
-    label: str = Field(min_length=1, max_length=100)
+    label: Name
     x: float = Field(default=500, ge=0, le=4000)
     y: float = Field(default=180, ge=0, le=4000)
     value: str = Field(default='', max_length=60)
@@ -47,7 +58,7 @@ class Part(Contract):
 
 class Net(Contract):
     id: str = Field(pattern=r'^[a-z][a-z0-9_-]{0,40}$')
-    label: str = Field(default='', max_length=100)
+    label: Label = ''
     terminals: list[str] = Field(min_length=2, max_length=64)
 
 
@@ -63,7 +74,7 @@ class Dependency(Contract):
 
 
 class ProjectContent(Contract):
-    name: str = Field(min_length=1, max_length=100)
+    name: Name
     boardId: Literal['uno', 'nano', 'mega', 'pi4'] = 'uno'
     coreVersion: str | None = Field(default='1.8.8', pattern=r'^\d+\.\d+\.\d+(?:[-+][A-Za-z0-9.-]+)?$', max_length=60)
     files: list[Source] = Field(min_length=1, max_length=50)

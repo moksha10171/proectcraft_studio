@@ -248,7 +248,7 @@ def _preview_args(args: dict) -> dict:
 async def _hand_over(session: ProjectSession, explanation: str):
     for check in session.stale_checks():
         record = uuid.uuid4().hex
-        label = "Verify proposal build" if check == "build" else "Verify proposal wiring"
+        label = "Verify Proposal Build" if check == "build" else "Verify Proposal Wiring"
         yield _sse({"type": "tool_call_start", "id": record, "tool": "VERIFY", "label": label, "args": {}})
         started = time.time()
         if check == "build":
