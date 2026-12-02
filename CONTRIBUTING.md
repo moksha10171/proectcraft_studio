@@ -47,6 +47,16 @@ Next.js React/import plugins; test plugin compatibility before a major upgrade.
 - Keep `.env*`, keys, databases, uploads, virtualenvs, node_modules, build output,
   screenshots and local test reports out of commits. Source tests belong in Git.
 
+## Interface rules
+
+- Studio styles use the tokens at the top of `workbench.css`: corner radius 4, 8,
+  12, 16 or pill; spacing on a 4px grid; text of 11px or larger.
+- Labels, buttons, tabs and headings use Title Case. Descriptions are sentences.
+- Text fields use the helpers in `frontend/lib/text.ts` (no leading or double
+  spaces in names, no spaces in identifiers, errors shown next to the field).
+- Destructive actions need a second press (`ConfirmButton`) or an obvious undo.
+- Run `pnpm test:ui` and `pnpm test:a11y` after changing the interface.
+
 ## Adding an assistant tool
 
 Tools live in `backend/app/agent/session.py`. Add an entry to `TOOLS` with a

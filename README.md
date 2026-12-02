@@ -106,6 +106,8 @@ toolchain. Install any declared libraries at their specified versions, for examp
    bundle. No AI setup is needed.
 2. Edit and select the board. Changes save as revisions; a conflicting session is
    reported instead of overwriting its work. Unsaved drafts can be exported.
+   In the editor, Ctrl + M switches Tab between indenting and moving focus. Drag
+   the bar above the results, or focus it and use the arrow keys, to resize them.
 3. Build (or Check syntax for Python). Click a diagnostic to reach its file and line. Editing after a build
    marks that result stale and disables execution until you rebuild.
 4. On Uno, Run executes the compiled HEX in a worker; on Raspberry Pi, Run
@@ -223,7 +225,12 @@ drives the assistant with a local scripted OpenAI-compatible endpoint, so it tes
 the loop, real draft builds and the review UI without an AI service. `pnpm test:a11y`
 runs axe-core's WCAG 2.1 A/AA rules over the main pages and Studio states and
 fails on serious or critical findings. Automated rules cover only part of
-accessibility, so keyboard and screen-reader testing are still needed. Use `STUDIO_ORIGIN`
+accessibility, so keyboard and screen-reader testing are still needed. `pnpm test:ui`
+checks the interface rules at 1440, 1024, 768, 390 and 320 px: no sideways
+scrolling, pointer cursors, 8px control corners, text of at least 11px, Title
+Case labels, input spacing and validation, tab and Shift+Tab order and visible
+focus. Studio's design tokens are listed at the top of
+`frontend/features/workspace/workbench.css`; use them for new UI. Use `STUDIO_ORIGIN`
 for a different URL, or `PLAYWRIGHT_CHANNEL=chrome` to use an installed Google
 Chrome (also used by CI). On Windows, run backend tests with
 `backend\.venv\Scripts\python.exe -m pytest backend/tests -q`.

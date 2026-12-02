@@ -30,24 +30,25 @@ try {
   await page.locator('.monaco-editor').first().waitFor()
   await scan('studio dark')
   const built = page.waitForResponse(r => r.url().endsWith(`/projects/${project.id}/build`))
-  await page.getByRole('button', { name: 'Check syntax', exact: true }).click(); await built
+  await page.getByRole('button', { name: 'Check Syntax', exact: true }).click(); await built
   await page.getByRole('button', { name: 'Run', exact: true }).click()
   await page.waitForFunction(() => /(0\.[1-9]\d|[1-9]\.\d\d) s simulated/.test(document.querySelector('.workbench-status')?.textContent || ''), undefined, { timeout: 90_000 })
-  for (const tab of ['serial', 'plotter', 'signals']) { await page.getByRole('button', { name: tab, exact: true }).click(); await scan(`studio running · ${tab}`) }
+  for (const tab of ['Serial', 'Plotter', 'Signals']) { await page.getByRole('tab', { name: tab }).click(); await scan(`studio running · ${tab}`) }
   await page.getByRole('button', { name: 'Stop', exact: true }).click()
-  for (const tab of ['Run history', 'compare', 'notes', 'problems']) { await page.getByRole('button', { name: tab, exact: true }).first().click().catch(() => {}); await scan(`studio · ${tab}`) }
+  for (const tab of ['Run History', 'Compare', 'Wiring Check', 'Notes', 'Build Output', 'Problems']) { await page.getByRole('tab', { name: tab }).click(); await scan(`studio · ${tab}`) }
   await page.request.post(`${origin}/api/workbench/projects/${project.id}/patches`, { data: { baseRevision: 1, files: [{ ...project.files[0], content: '# reviewed\n' + project.files[0].content }], explanation: 'Accessibility check proposal' } })
   await page.reload({ waitUntil: 'networkidle' }); await page.locator('.monaco-editor').first().waitFor()
   await page.getByRole('button', { name: 'Assistant', exact: true }).click()
   await page.getByRole('region', { name: 'Proposed changes' }).waitFor()
   await scan('assistant with proposal')
-  await page.getByRole('button', { name: 'Configure AI providers' }).click(); await scan('assistant provider settings')
-  await page.getByRole('button', { name: 'Close assistant' }).click()
-  await page.getByRole('button', { name: 'Toggle color theme' }).click(); await scan('studio light')
+  await page.getByRole('button', { name: 'Configure AI Providers' }).click(); await page.getByRole('button', { name: 'Add Provider' }).click(); await scan('assistant provider settings')
+  await page.getByRole('button', { name: 'Close Assistant' }).click()
+  await page.getByRole('button', { name: 'Toggle Color Theme' }).click(); await scan('studio light')
   await page.getByRole('button', { name: 'Assistant', exact: true }).click()
   await page.getByRole('region', { name: 'Proposed changes' }).waitFor(); await scan('assistant light')
-  await page.getByRole('button', { name: 'Close assistant' }).click()
-  await page.getByRole('button', { name: 'New project', exact: true }).click(); await page.getByRole('dialog').waitFor(); await scan('new project dialog light')
+  await page.getByRole('button', { name: 'Configure AI Providers' }).click(); await scan('assistant provider settings light')
+  await page.getByRole('button', { name: 'Close Assistant' }).click()
+  await page.getByRole('button', { name: 'New Project', exact: true }).click(); await page.getByRole('dialog').waitFor(); await scan('new project dialog light')
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto(origin + '/studio', { waitUntil: 'networkidle' }); await page.locator('.monaco-editor').first().waitFor(); await scan('studio phone')
 } finally {

@@ -15,7 +15,8 @@
     "test:backend": "backend/.venv/bin/python -m pytest backend/tests -q",
     "setup:backend": "node scripts/backend.mjs --setup",
     "test:e2e": "node scripts/browser-smoke.mjs",
-    "test:a11y": "node scripts/a11y-check.mjs"
+    "test:a11y": "node scripts/a11y-check.mjs",
+    "test:ui": "node scripts/ui-check.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
