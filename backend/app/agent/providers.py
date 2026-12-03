@@ -4,8 +4,10 @@ import os
 from urllib.parse import urlsplit
 
 DEFAULT_MODELS = {
-    "gemini": "gemini-2.5-flash-lite",
-    "groq": "llama-3.3-70b-versatile",
+    "gemini": "gemini-flash-latest",
+    "groq": "openai/gpt-oss-120b",
+    "openai": "gpt-5.4-mini",
+    "anthropic": "claude-haiku-5-5",
 }
 
 

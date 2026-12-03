@@ -10,8 +10,8 @@ export const APP_CONFIG = {
 } as const
 
 export const AI_CONFIG = {
-  geminiModel: process.env.GEMINI_MODEL || 'gemini-2.5-flash-lite',
-  groqModel: process.env.GROQ_MODEL || 'llama-3.3-70b-versatile',
+  geminiModel: process.env.GEMINI_MODEL || 'gemini-flash-latest',
+  groqModel: process.env.GROQ_MODEL || 'openai/gpt-oss-120b',
 } as const
 
 export { getServerEnvStatus, ENV_SETUP_STEPS } from './env'

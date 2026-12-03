@@ -135,6 +135,10 @@ toolchain. Install any declared libraries at their specified versions, for examp
 | Anthropic | Assistant → Configure AI providers; enter your API key and an available model ID |
 | Ollama / LM Studio / compatible servers | Custom provider; base URL including `/v1`, downloaded model ID; key optional for local servers |
 
+Defaults: `gemini-flash-latest` (follows Google's newest Flash model),
+`openai/gpt-oss-120b` (Groq), `gpt-5.4-mini` (OpenAI) and `claude-haiku-5-5`
+(Anthropic). Model names change often, so the Model ID field also suggests the
+previous release for each provider and accepts any ID the provider offers.
 Choose a model your account/server actually provides. Hosted providers require
 credentials. Custom servers can use native tools or the documented text tool-call
 fallback; model support varies. For native Ollama use

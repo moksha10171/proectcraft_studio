@@ -11,11 +11,23 @@ export const PROVIDER_LABELS: Record<AIProvider, string> = {
 };
 
 export const PROVIDER_DEFAULT_MODELS: Record<AIProvider, string> = {
-  gemini: 'gemini-2.5-flash-lite',
-  groq: 'llama-3.3-70b-versatile',
-  openai: 'gpt-4o-mini',
-  anthropic: 'claude-3-5-haiku-20241022',
+  gemini: 'gemini-flash-latest',
+  groq: 'openai/gpt-oss-120b',
+  openai: 'gpt-5.4-mini',
+  anthropic: 'claude-haiku-5-5',
   custom: 'local-model',
+};
+
+/**
+ * Suggested IDs, newest first, with a previous release kept for fallback. Any ID the provider accepts can be typed,
+ * so a stale suggestion never blocks anyone. Gemini's "-latest" alias follows Google's newest Flash model.
+ */
+export const PROVIDER_MODEL_SUGGESTIONS: Record<AIProvider, string[]> = {
+  gemini: ['gemini-flash-latest', 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.1-pro-preview'],
+  groq: ['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'llama-3.3-70b-versatile', 'llama-3.1-8b-instant'],
+  openai: ['gpt-5.4-mini', 'gpt-6.2-astra', 'gpt-6-astra'],
+  anthropic: ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5', 'claude-fable-5-2'],
+  custom: [],
 };
 
 export const PROVIDER_BASE_URLS: Record<AIProvider, string> = {
