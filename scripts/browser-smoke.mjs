@@ -70,7 +70,8 @@ try {
   } else {
     assert.equal(build.status, 'unavailable')
     assert.match(build.output, /Arduino CLI/)
-    assert.equal(await page.getByRole('button', { name: 'Run', exact: true }).isDisabled(), true)
+    // A failure with no source location opens the output that explains it.
+    assert.match(await page.locator('.build-output').innerText(), /Arduino CLI/)
   }
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Export', exact: true }).click()
@@ -87,8 +88,8 @@ try {
   await page.locator('.monaco-editor .view-lines').click()
   await page.keyboard.press('ControlOrMeta+End')
   await page.keyboard.insertText('\n// edit after build\n')
-  await page.getByText('Source changed · rebuild required', { exact: true }).waitFor()
-  assert.equal(await page.getByRole('button', { name: 'Run', exact: true }).isDisabled(), true)
+  await page.getByText('Edited since the last build', { exact: true }).waitFor()
+  assert.equal(await page.getByRole('button', { name: 'Run', exact: true }).isEnabled(), true, 'Run stays available and rebuilds')
   await page.getByRole('button', { name: 'Export', exact: true }).click()
 
   if (cli.arduinoCli) {
@@ -181,6 +182,27 @@ try {
     assert.ok(dimmerTrace.some(e => e.pin === 'A0' && e.volts === 2.5), 'initial stimulus recorded')
     assert.ok(dimmerTrace.some(e => e.pin === 'A0' && e.volts === 5), 'slider change recorded')
     assert.ok(dimmerTrace.some(e => e.pin === 'D9'), 'PWM edges recorded')
+
+    // Ctrl/⌘ + Enter inside the editor builds if needed and runs, without typing a new line.
+    await page.locator('.monaco-editor .view-lines').click()
+    await page.keyboard.press('ControlOrMeta+End')
+    await page.keyboard.insertText('// changed')
+    const lineCount = () => page.locator('.editor-footer span').first().innerText()
+    const linesBefore = await lineCount()
+    const shortcutBuild = page.waitForResponse(r => r.url().endsWith(`/projects/${dimmerProject.id}/build`), { timeout: 150_000 })
+    await page.keyboard.press('ControlOrMeta+Enter')
+    assert.equal((await (await shortcutBuild).json()).status, 'passed')
+    await page.getByRole('button', { name: 'Stop', exact: true }).waitFor()
+    assert.equal(await lineCount(), linesBefore, 'the shortcut must not edit the file')
+    // Moving a part is layout only; editing the code stops the simulation and says so.
+    await page.locator('.circuit-part').first().focus()
+    await page.keyboard.press('ArrowRight')
+    await page.waitForTimeout(1200)
+    assert.equal(await page.getByRole('button', { name: 'Stop', exact: true }).count(), 1, 'moving a part keeps the simulation running')
+    await page.locator('.monaco-editor .view-lines').click()
+    await page.keyboard.insertText(' again')
+    await page.getByText(/Simulation stopped because the code or wiring changed/).waitFor()
+    await page.getByRole('button', { name: 'Run', exact: true }).waitFor()
   }
 
   // Raspberry Pi Python: simulated RPi.GPIO/gpiozero on a virtual clock, with the same analyzer and circuit view.

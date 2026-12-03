@@ -133,6 +133,21 @@ try {
   await page.locator('.monaco-editor').first().waitFor()
   const saved = async () => (await (await page.request.get(`${origin}/api/workbench/projects/${project.id}`)).json())
 
+  // A newcomer can press Create straight away: the suggested name follows the starting point.
+  const fresh = await browser.newPage({ viewport: { width: 1366, height: 768 } })
+  await fresh.route('**/api/compile/info', route => route.fulfill({ json: { arduinoCli: false } }))
+  await fresh.goto(origin + '/studio', { waitUntil: 'networkidle' })
+  await fresh.locator('dialog[open], .monaco-editor').first().waitFor()
+  if (!await fresh.getByRole('dialog').count()) await fresh.getByRole('button', { name: 'New Project', exact: true }).click()
+  const starter = fresh.getByRole('dialog')
+  await starter.locator('.template-card', { hasText: 'Servo Control' }).click()
+  assert.match(await starter.getByLabel('Project name', { exact: true }).inputValue(), /^Servo Control( \d+)?$/, 'default name follows the template')
+  await starter.getByRole('note').filter({ hasText: 'Arduino compiler not found' }).waitFor()
+  assert.equal(await starter.evaluate(el => el.scrollHeight - el.clientHeight), 0, 'the dialog fits a 1366 x 768 laptop without scrolling')
+  await starter.getByLabel('Target board').selectOption('pi4')
+  assert.equal(await starter.getByRole('note').count(), 0, 'Raspberry Pi needs no Arduino compiler')
+  await fresh.close()
+
   const title = page.getByRole('textbox', { name: 'Project name' })
   await title.fill('')
   await page.getByRole('alert').filter({ hasText: 'Project name is required.' }).waitFor()

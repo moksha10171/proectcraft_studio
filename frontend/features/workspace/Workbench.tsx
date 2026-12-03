@@ -17,7 +17,7 @@ import { trackTiming, type Timing } from '../execution/pulses'
 import { CompareRuns } from '../execution/CompareRuns'
 import { Assistant } from '../assistant/Assistant'
 import { ResultsPanel } from './ResultsPanel'
-import { NewProjectDialog } from './NewProjectDialog'
+import { COMPILER_HELP, NewProjectDialog } from './NewProjectDialog'
 import { FileSection } from './FileSection'
 import { cleanName, nameError, typingName } from '@/lib/text'
 import './workbench.css'
@@ -30,6 +30,12 @@ const cache = {
   remove(key: string) { try { localStorage.removeItem(key) } catch { /* Best-effort recovery cache. */ } },
 }
 const Editor = dynamic(() => import('@monaco-editor/react').then(m => m.default), { ssr: false, loading: () => <div className="editor-loading"><Loader2 className="spin" size={20} />Loading local editor…</div> })
+
+/** Whether an edit changes what the simulator executes. Part positions are layout only. */
+function changesExecution(before: ProjectContent, after: ProjectContent): boolean {
+  const wiring = ({ circuit }: ProjectContent) => JSON.stringify([circuit.parts.map(p => [p.id, p.kind, p.value]), circuit.nets.map(n => n.terminals)])
+  return before.files !== after.files || before.boardId !== after.boardId || (before.circuit !== after.circuit && wiring(before) !== wiring(after))
+}
 
 /** Per-frame duty ripples when a PWM period does not divide the 10 ms frame; an exponential average steadies the LED glow. */
 function smoothLevels(previous: Record<string, number>, next: Record<string, number>, alpha = 0.3): Record<string, number> {
@@ -56,6 +62,8 @@ export default function Workbench() {
   const [running, setRunning] = useState(false), [events, setEvents] = useState<TraceEvent[]>([]), [timeUs, setTimeUs] = useState(0), [states, setStates] = useState<Record<string, number>>({}), [levels, setLevels] = useState<Record<string, number>>({}), [dropped, setDropped] = useState(0), [notice, setNotice] = useState(''), [timing, setTiming] = useState<Timing>({}), timingRef = useRef<Timing>({})
   const worker = useRef<Worker | null>(null), trace = useRef<TraceEvent[]>([]), clock = useRef(0), lost = useRef(0), executing = useRef<{ projectId: string; buildId: string } | null>(null)
   const pressed = useRef(new Set<string>())
+  const buildingRef = useRef(false), shortcut = useRef<() => void>(() => {})
+  const [compilerMissing, setCompilerMissing] = useState(false)
   const [pots, setPots] = useState<Record<string, number>>({}), potsRef = useRef<Record<string, number>>({})
   const editorRef = useRef<editor.IStandaloneCodeEditor | null>(null), monacoRef = useRef<Parameters<OnMount>[1] | null>(null)
   const importInput = useRef<HTMLInputElement>(null)
@@ -153,10 +161,16 @@ export default function Workbench() {
     try { return await task } finally { saveTask.current = null }
   }, [])
 
+  // Asked once, without delaying startup: querying the toolchain can take a few seconds.
+  useEffect(() => { void fetch('/api/compile/info').then(r => r.ok ? r.json() : null).then(info => setCompilerMissing(info?.arduinoCli === false)).catch(() => { /* The build itself still explains the problem. */ }) }, [])
+
   const change = useCallback((next: ProjectContent) => {
-    // Renaming or writing notes must not interrupt a running simulation; changing what runs must.
+    // Renaming, notes or moving a part must not interrupt a running simulation; changing what runs must.
     const previous = draftRef.current
-    if (worker.current && (!previous || previous.files !== next.files || previous.circuit !== next.circuit || previous.boardId !== next.boardId)) void stop()
+    if (worker.current && (!previous || changesExecution(previous, next))) {
+      void stop()
+      setNotice('Simulation stopped because the code or wiring changed. Press Run to try again.')
+    }
     draftRef.current = next; setDraft(next); setSaveState('Unsaved')
     if (projectRef.current) cache.set(`projectcraft:draft:${projectRef.current.id}`, JSON.stringify({ baseRevision: projectRef.current.revision, content: next }))
   }, [stop])
@@ -172,26 +186,43 @@ export default function Workbench() {
     return () => window.removeEventListener('beforeunload', handler)
   }, [])
 
-  const build = useCallback(async () => {
-    if (building) return
+  /** Compiles the saved project. `forRun` keeps the current results tab, because the simulation chooses its own. */
+  const build = useCallback(async (forRun = false): Promise<Run | null> => {
+    if (buildingRef.current) return null
     try {
-      setBuilding(true); setError(''); await stop()
+      buildingRef.current = true; setBuilding(true); setError(''); await stop()
       const saved = await persist()
       const result = await request<Run>(`/projects/${saved.id}/build`, { method: 'POST', body: JSON.stringify({ revision: saved.revision }) })
-      if (projectRef.current?.id === saved.id) { setRun(result); setResults(result.valid ? 'output' : 'problems'); if (!result.valid) setSurface('results'); await refreshRecords(saved.id) }
-    } catch (e) { setError(e instanceof Error ? e.message : 'Build failed') }
-    finally { setBuilding(false) }
-  }, [building, stop, persist, refreshRecords])
+      if (projectRef.current?.id !== saved.id) return null
+      setRun(result)
+      // A failure without source locations (a missing tool, core or library) is explained in the output.
+      if (!result.valid) { setResults(result.diagnostics.length ? 'problems' : 'output'); setSurface('results') }
+      else if (!forRun) setResults('output')
+      await refreshRecords(saved.id)
+      return result
+    } catch (e) { setError(e instanceof Error ? e.message : 'Build failed'); return null }
+    finally { buildingRef.current = false; setBuilding(false) }
+  }, [stop, persist, refreshRecords])
 
+  /** Run is one step: it builds first whenever the current source has no passing build. */
   const start = async () => {
     if (running) { await stop(); return }
+    if (!project || !simulated) return
     await stop()
-    if (!activeBuild || !run || !project || !draft || !simulated || (draft.boardId === 'uno' && !run.artifact)) return
+    const target = activeBuild && run ? run : await build(true)
+    if (!target?.valid) return
+    const current = projectRef.current, content = draftRef.current
+    // Never execute a build of code that was edited, or swapped for another project, while the compiler worked.
+    if (!current || !content || current.id !== target.projectId || current.revision !== target.sourceRevision || JSON.stringify(contentOf(current)) !== JSON.stringify(content)) { setNotice('The project changed while it was building. Press Run again.'); return }
+    if (content.boardId === 'uno' && !target.artifact) return
     setError(''); trace.current = []; clock.current = 0; lost.current = 0; pressed.current.clear()
-    setEvents([]); setDropped(0); setTimeUs(0); setStates({}); setLevels({}); timingRef.current = {}; setTiming({}); setResults('signals')
-    if (surface === 'code') setSurface('circuit') // On a phone, show the parts that are about to change.
+    setEvents([]); setDropped(0); setTimeUs(0); setStates({}); setLevels({}); timingRef.current = {}; setTiming({})
+    // Stay on a live view the user already chose; otherwise show text output if the program prints any.
+    const prints = content.files.some(f => /\bSerial\.print|\bprint\(/.test(f.content))
+    setResults(tab => ['serial', 'plotter', 'signals'].includes(tab) ? tab : prints ? 'serial' : 'signals')
+    setSurface(view => view === 'code' ? 'circuit' : view) // On a phone, show the parts that are about to change.
     const instance = new Worker(new URL('../execution/sim.worker.ts', import.meta.url), { type: 'module' })
-    worker.current = instance; executing.current = { projectId: project.id, buildId: run.id }; setRunning(true)
+    worker.current = instance; executing.current = { projectId: current.id, buildId: target.id }; setRunning(true)
     instance.onmessage = ({ data }) => {
       if (data.type === 'error') { setError(data.message); void stop(); return }
       if (data.type === 'status') setNotice(data.message)
@@ -204,7 +235,7 @@ export default function Workbench() {
       }
     }
     instance.onerror = () => { setError('The emulator worker stopped unexpectedly'); void stop() }
-    instance.postMessage({ type: 'load', board: draft.boardId, hex: run.artifact?.content, files: draft.files.filter(f => f.name.endsWith('.py')), inputs: buttonInputs(draft.circuit, pressed.current), analog: analogInputs(draft.circuit, potsRef.current) })
+    instance.postMessage({ type: 'load', board: content.boardId, hex: target.artifact?.content, files: content.files.filter(f => f.name.endsWith('.py')), inputs: buttonInputs(content.circuit, pressed.current), analog: analogInputs(content.circuit, potsRef.current) })
   }
 
   const button = (id: string, down: boolean) => {
@@ -272,10 +303,17 @@ export default function Workbench() {
     const markers = !stale ? (run?.diagnostics || []).filter(d => d.file === currentFile?.name && d.line).map(d => ({ startLineNumber: d.line!, endLineNumber: d.line!, startColumn: d.column || 1, endColumn: (d.column || 1) + 1, severity: d.severity === 'error' ? monaco.MarkerSeverity.Error : monaco.MarkerSeverity.Warning, message: d.message })) : []
     monaco.editor.setModelMarkers(model, 'projectcraft-build', markers)
   }, [run, stale, currentFile])
+  shortcut.current = () => { if (running || building) return; if (simulated) void start(); else void build() }
   useEffect(() => {
-    const handler = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key === 's') { e.preventDefault(); void persist().catch(error => setError(error.message)) } if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); void build() } }
-    window.addEventListener('keydown', handler); return () => window.removeEventListener('keydown', handler)
-  }, [persist, build])
+    // Capture phase, so the code editor does not consume Ctrl/⌘ + Enter by inserting a line first.
+    const handler = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey)) return
+      if (e.key === 's') { e.preventDefault(); void persist().catch(error => setError(error.message)) }
+      // The assistant composer and dialogs have their own meaning for Ctrl/⌘ + Enter.
+      if (e.key === 'Enter' && !(e.target as Element | null)?.closest?.('.assistant-drawer, dialog')) { e.preventDefault(); e.stopPropagation(); if (!e.repeat) shortcut.current() }
+    }
+    window.addEventListener('keydown', handler, true); return () => window.removeEventListener('keydown', handler, true)
+  }, [persist])
 
   // On narrow screens the project rail is a drawer: move focus into it, and let Escape close it.
   useEffect(() => {
@@ -300,6 +338,7 @@ export default function Workbench() {
       <div className="header-actions"><button className="icon-button" aria-label="Toggle Color Theme" title="Toggle Color Theme" onClick={() => setTheme(resolvedTheme === 'light' ? 'dark' : 'light')}>{resolvedTheme === 'light' ? <Moon size={17} /> : <Sun size={17} />}</button><button onClick={exportProject} disabled={!project} aria-label="Export" title="Export the project and its run records"><Download size={16} /><span>Export</span></button><button aria-label="Assistant" aria-pressed={assistant} onClick={() => { if (!assistant && project) void refreshRecords(project.id); setAssistant(!assistant) }} disabled={!project} title="Project Assistant"><Bot size={16} /><span>Assistant</span></button></div>
     </header>
     {notice && <div role="status" className="workbench-notice">{notice}</div>}
+    {compilerMissing && draft && draft.boardId !== 'pi4' && <div role="note" className="workbench-notice"><span>{COMPILER_HELP}</span></div>}
     {error && <div role="alert" className="workbench-error"><span>{error}</span><button onClick={() => project ? void persist().then(() => setError('')).catch(e => setError(e.message)) : void load()}>{project ? 'Retry Save' : 'Retry Connection'}</button>{project && <button onClick={downloadDraft}>Export Local Draft</button>}<button className="icon-button" aria-label="Dismiss Message" onClick={() => setError('')}><X size={14} /></button></div>}
     <div className="workbench-body">
       <aside id="project-navigation" aria-label="Workspace" className={`project-rail ${railOpen ? 'is-open' : ''}`}><button type="button" className="mobile-close-rail icon-button" aria-label="Close Workspace Navigation" onClick={() => setRailOpen(false)}><X size={17} /></button>
@@ -318,7 +357,7 @@ export default function Workbench() {
         const unknown = draft.circuit.nets.flatMap(n => n.terminals).filter(t => t.startsWith('board:') && !nextBoard.pins.includes(t.slice(6)))
         if (unknown.length) { setError(`Remove incompatible connections first: ${unknown.join(', ')}`); return }
         change({ ...draft, boardId: nextBoard.id, coreVersion: nextBoard.id === 'pi4' ? null : draft.coreVersion || '1.8.8' })
-      }}>{boards.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select></div><span className="target-capability">{board?.fqbn || 'Python syntax check'}</span><div className="build-controls"><button className="quiet-button" aria-label="Undo" onClick={undo} disabled={!project || project.revision < 2 || running} title="Restore the previous revision"><RotateCcw size={15} /><span>Undo</span></button><button className="build-button" onClick={build} disabled={!project || building}>{building ? <Loader2 className="spin" size={15} /> : <Check size={16} />}{building ? 'Building…' : draft?.boardId === 'pi4' ? 'Check Syntax' : 'Build'}</button><button className="primary" disabled={!running && (!activeBuild || !simulated)} onClick={() => void start()} title={!simulated ? 'Only the Arduino Uno and Raspberry Pi Python are simulated; other targets compile only' : !activeBuild ? (draft?.boardId === 'pi4' ? 'Check the syntax of the current revision before running' : 'Build the current revision before running') : draft?.boardId === 'pi4' ? 'Run the script in the Python GPIO simulation' : 'Execute compiled firmware in AVR8js'}>{running ? <Square size={14} /> : <Play size={14} />}{running ? 'Stop' : 'Run'}</button></div></div>
+      }}>{boards.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select></div><span className="target-capability">{board?.fqbn || 'Python syntax check'}</span><div className="build-controls"><button className="quiet-button" aria-label="Undo" onClick={undo} disabled={!project || project.revision < 2 || running} title="Restore the previous revision"><RotateCcw size={15} /><span>Undo</span></button><button className="build-button" onClick={() => void build()} disabled={!project || building}>{building ? <Loader2 className="spin" size={15} /> : <Check size={16} />}{building ? 'Building…' : draft?.boardId === 'pi4' ? 'Check Syntax' : 'Build'}</button><button className="primary" disabled={!running && (!project || !simulated || building)} onClick={() => void start()} title={!simulated ? 'Only the Arduino Uno and Raspberry Pi Python are simulated; other targets compile only' : draft?.boardId === 'pi4' ? 'Run the script in the Python GPIO simulation (Ctrl/⌘ + Enter)' : 'Build if needed, then run the firmware in AVR8js (Ctrl/⌘ + Enter)'}>{running ? <Square size={14} /> : <Play size={14} />}{running ? 'Stop' : 'Run'}</button></div></div>
         <div className="mobile-surfaces" role="tablist" aria-label="Work Surface">{([['code', 'Code', Code2], ['circuit', 'Circuit', CircuitBoard], ['results', 'Results', History]] as const).map(([id, label, Icon]) => <button key={id} type="button" role="tab" aria-selected={surface === id} onClick={() => setSurface(id)}><Icon size={15} />{label}</button>)}</div>
         {loading ? <div className="workbench-empty"><Loader2 className="spin" />Opening your local workspace…</div> : !draft ? <div className="workbench-empty"><div className="welcome-mark"><CircuitBoard size={40} /></div><span className="eyebrow">A Workbench for Curious Minds</span><h1>Build Something.<br />Understand How It Works.</h1><p>Code, connect and inspect real firmware.<br />Start from a template. No AI key required.</p><button className="primary" onClick={() => setDialog(true)}>Create a Project<ArrowRight size={16} /></button></div> : <>
           <div className={`work-surfaces surface-${surface}`}>
@@ -329,11 +368,11 @@ export default function Workbench() {
             <section className="circuit-surface" aria-label="Circuit"><div className="surface-title"><span><CircuitBoard size={15} />Circuit</span><span className={running ? 'execution-label' : 'muted'}>{running ? '● Simulating' : 'Terminal View'}</span></div>{board && <CircuitCanvas circuit={draft.circuit} board={board} states={states} levels={levels} timing={timing} timeUs={timeUs} running={running} onButton={button} positions={pots} onPot={pot} onChange={circuit => change({ ...draft, circuit })} />}</section>
           </div>
           <ResultsPanel tab={results} onTab={setResults} counts={{ problems: run?.diagnostics.length || 0, wiring: wiring?.findings.filter(f => f.severity !== 'info').length || 0 }}
-            status={stale ? 'Source changed · rebuild required' : run ? `${run.status} · ${run.engine}` : 'No checks run yet'} statusTone={stale ? 'stale' : run?.valid ? 'passed' : ''}>
-              {results === 'problems' && (run?.diagnostics.length ? run.diagnostics.map((d, i) => <button className="diagnostic" key={i} onClick={() => jump(d.file, d.line, d.column)}><span className={`severity ${d.severity}`}>{d.severity}</span><span>{d.message}</span>{d.file && <code>{d.file}:{d.line}</code>}</button>) : <p className="empty-result">{run?.valid ? stale ? `Showing a saved result from revision ${run.sourceRevision}. Rebuild to check the current source.` : 'This revision passed its compiler check.' : 'Build your project to see compiler diagnostics. Select a problem to jump to its source.'}</p>)}
-              {results === 'output' && <pre className="build-output">{run ? `Run ${run.id}\nRevision ${run.sourceRevision} · ${run.boardId} · ${run.durationMs} ms\n\n${run.output}` : 'No build output yet. Start with Build; AI is not required.'}</pre>}
+            status={stale ? 'Edited since the last build' : run ? `${run.status} · ${run.engine}` : 'No checks run yet'} statusTone={stale ? 'stale' : run?.valid ? 'passed' : ''}>
+              {results === 'problems' && (run?.diagnostics.length ? run.diagnostics.map((d, i) => <button className="diagnostic" key={i} onClick={() => jump(d.file, d.line, d.column)}><span className={`severity ${d.severity}`}>{d.severity}</span><span>{d.message}</span>{d.file && <code>{d.file}:{d.line}</code>}</button>) : <p className="empty-result">{run?.valid ? stale ? `Showing a saved result from revision ${run.sourceRevision}. Run or build to check the current source.` : 'This revision passed its compiler check.' : simulated ? 'Press Run (Ctrl/⌘ + Enter) to build and simulate. Compiler problems appear here; select one to jump to its source.' : 'Press Build (Ctrl/⌘ + Enter) to compile. Select a problem to jump to its source.'}</p>)}
+              {results === 'output' && <pre className="build-output">{run ? `Run ${run.id}\nRevision ${run.sourceRevision} · ${run.boardId} · ${run.durationMs} ms\n\n${run.output}` : 'No build output yet. Press Run or Build; AI is not required.'}</pre>}
               {results === 'plotter' && <Plotter events={events} timeUs={timeUs} />}
-              {results === 'serial' && <><div className="result-caption">{events.some(e => e.serial) ? 'Serial output · simulated time' : draft.boardId === 'pi4' ? 'No output yet. Run a script that calls print().' : 'No serial output yet. Build and run a sketch that calls Serial.print().'}</div><pre className="serial-output">{events.filter(e => e.serial).map(e => e.serial).join('')}</pre></>}
+              {results === 'serial' && <><div className="result-caption">{events.some(e => e.serial) ? 'Serial output · simulated time' : draft.boardId === 'pi4' ? 'No output yet. Run a script that calls print().' : 'No serial output yet. Run a sketch that calls Serial.print().'}</div><pre className="serial-output">{events.filter(e => e.serial).map(e => e.serial).join('')}</pre></>}
               {results === 'signals' && <Signals events={events} timeUs={timeUs} dropped={dropped} />}
               {results === 'runs' && <div className="run-list">{!runs.length && <p className="empty-result">Every build and saved recording appears here with its source revision.</p>}{runs.map(item => <button key={item.id} onClick={() => { setRun(item); if (item.trace) { setEvents(item.trace); setTimeUs(item.durationMs * 1000); setDropped(item.dropped || 0); setResults('signals') } else setResults('output') }}><span className={`run-dot ${item.valid ? 'passed' : ''}`} /><strong>{item.engine}</strong><span>{item.origin}</span><span>rev {item.sourceRevision}</span><span>{item.status}</span><code>{item.id.slice(0, 8)}</code></button>)}</div>}
               {results === 'compare' && <CompareRuns runs={runs} />}
@@ -341,11 +380,11 @@ export default function Workbench() {
               {results === 'notes' && <label className="experiment-notes"><span>Prediction, observations and limitations</span><textarea aria-label="Project notes" maxLength={20_000} value={draft.notes} onChange={e => change({ ...draft, notes: e.target.value })} placeholder="What do you expect to happen? What did you observe?" /></label>}
           </ResultsPanel>
         </>}
-        <footer className="workbench-status"><span><span className="status-dot" />Local backend · {project ? `Project ${project.id.slice(0, 8)}` : 'Ready to begin'}</span><span>{running ? `${(timeUs / 1e6).toFixed(2)} s simulated` : 'Build checks code · Run simulates it'}</span><span><kbd>Ctrl/⌘</kbd><kbd>Enter</kbd> Build</span></footer>
+        <footer className="workbench-status"><span><span className="status-dot" />Local backend · {project ? `Project ${project.id.slice(0, 8)}` : 'Ready to begin'}</span><span>{running ? `${(timeUs / 1e6).toFixed(2)} s simulated` : 'Run builds first when needed'}</span><span><kbd>Ctrl/⌘</kbd><kbd>Enter</kbd> {simulated ? 'Run' : 'Build'}</span></footer>
       </main>
       {assistant && project && <Assistant key={project.id} project={project} patches={patches} beforeSend={persist} onPatch={patch => setPatches(list => [...list, patch])} onDecision={decide} onClose={() => setAssistant(false)} />}
     </div>
     <input type="file" ref={importInput} className="sr-only" aria-label="Import project file" tabIndex={-1} accept=".json,.ino,.py" onChange={e => { const file = e.target.files?.[0]; if (file) void importFile(file); e.target.value = '' }} />
-    {dialog && <NewProjectDialog boards={boards} canClose={!!project} onClose={() => setDialog(false)} onCreate={create} onImport={() => importInput.current?.click()} />}
+    {dialog && <NewProjectDialog compilerMissing={compilerMissing} existingNames={projects.map(p => p.name)} boards={boards} canClose={!!project} onClose={() => setDialog(false)} onCreate={create} onImport={() => importInput.current?.click()} />}
   </div>
 }

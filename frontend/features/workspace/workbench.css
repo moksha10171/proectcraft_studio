@@ -151,7 +151,7 @@
 .button-group{display:flex;align-items:center;gap:var(--s1);font-size:var(--t-xs);color:var(--wb-muted)}
 .workbench .button-group button{width:var(--h-sm);padding:0}
 .button-group span{min-width:40px;text-align:center;font-variant-numeric:tabular-nums}
-.circuit-canvas{width:100%;flex:1 0 auto;height:clamp(280px,40vh,560px);touch-action:none}
+.circuit-canvas{width:100%;flex:1 0 auto;height:clamp(240px,34vh,560px);touch-action:none}
 .canvas-dots{color:var(--wb-muted);opacity:.22;cursor:grab}
 .board-body{fill:#214d43;stroke:#6b9e86;stroke-width:1.5}
 .board-usb{fill:#b5bdb6;stroke:#dce6d6}
@@ -321,6 +321,15 @@
 .template-card span{font-size:var(--t-xs);color:var(--wb-muted);line-height:1.5}
 .workbench button.create-project{width:100%;min-height:44px}
 .workbench button.import-link{width:100%;margin-top:var(--s3);font-size:var(--t-sm);color:var(--wb-muted)}
+/* Common laptop heights: fit the whole dialog without scrolling. */
+@media(min-width:801px) and (max-height:860px){
+  .new-project-dialog{max-height:calc(100dvh - 24px);padding:var(--s5) var(--s6)}
+  .new-project-dialog>header .welcome-mark{display:none}
+  .new-project-dialog>header{justify-content:flex-end;height:0;margin:0;position:relative;z-index:1}
+  .new-project-dialog>p{margin-bottom:var(--s4)}
+  .new-project-dialog form{gap:var(--s3)}
+  .template-card{padding:var(--s2) var(--s3)}
+}
 .dialog-actions{display:flex;justify-content:flex-end;gap:var(--s2);margin-top:var(--s5)}
 .workbench .dialog-actions button{border-color:var(--wb-border);min-height:var(--h)}
 .confirm-dialog h2{font-size:var(--t-lg);font-weight:650}

@@ -8,6 +8,8 @@ export const RESULT_TABS = [
 
 const MIN = 120, DEFAULT = 260, STEP = 24, KEY = 'projectcraft:results-height'
 const largest = () => Math.max(MIN, Math.round(window.innerHeight * 0.7))
+/** Leave the editor most of a short laptop screen. */
+const initial = () => Math.max(MIN, Math.min(DEFAULT, Math.round(window.innerHeight * 0.28)))
 
 /** The results area: a keyboard-operable tab list, and a separator that resizes it by dragging or arrow keys. */
 export function ResultsPanel({ tab, onTab, counts, status, statusTone, children }: { tab: string; onTab: (tab: string) => void; counts: Partial<Record<string, number>>; status: string; statusTone: string; children: ReactNode }) {
@@ -16,7 +18,9 @@ export function ResultsPanel({ tab, onTab, counts, status, statusTone, children 
   const list = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    try { const stored = Number(localStorage.getItem(KEY)); if (stored >= MIN) setHeight(Math.min(stored, largest())) } catch { /* The default height is fine. */ }
+    let stored = 0
+    try { stored = Number(localStorage.getItem(KEY)) } catch { /* The default height is fine. */ }
+    setHeight(stored >= MIN ? Math.min(stored, largest()) : initial())
   }, [])
   const resize = (next: number) => {
     const clamped = Math.round(Math.min(largest(), Math.max(MIN, next)))
@@ -42,7 +46,7 @@ export function ResultsPanel({ tab, onTab, counts, status, statusTone, children 
       onPointerDown={event => { drag.current = { y: event.clientY, height }; event.currentTarget.setPointerCapture(event.pointerId) }}
       onPointerMove={event => { if (drag.current) resize(drag.current.height + drag.current.y - event.clientY) }}
       onPointerUp={() => { drag.current = null }} onPointerCancel={() => { drag.current = null }}
-      onDoubleClick={() => resize(DEFAULT)}
+      onDoubleClick={() => resize(initial())}
       onKeyDown={event => { if (event.key === 'ArrowUp') { event.preventDefault(); resize(height + STEP) } else if (event.key === 'ArrowDown') { event.preventDefault(); resize(height - STEP) } }} />
     <div className="results-bar">
       <div className="results-tabs" role="tablist" aria-label="Result views" ref={list} onKeyDown={move}>

@@ -13,20 +13,31 @@ export const TEMPLATES = [
   { id: 'empty', title: 'Empty Project', text: 'Start from nothing', icon: FileCode2 },
 ] as const
 
+export const COMPILER_HELP = 'Arduino compiler not found, so Arduino sketches cannot be built here yet. Install arduino-cli (see Source and Setup), or use a Raspberry Pi project, which runs without it.'
+
+/** A readable default name that does not repeat one already in use. */
+export function suggestName(title: string, existing: string[]): string {
+  const taken = new Set(existing.map(name => name.toLowerCase()))
+  let candidate = title
+  for (let n = 2; taken.has(candidate.toLowerCase()); n++) candidate = `${title} ${n}`
+  return candidate
+}
+
 export interface NewProjectInput { name: string; boardId: ProjectContent['boardId']; template: string }
 
-export function NewProjectDialog({ boards, canClose, onClose, onCreate, onImport }: { boards: Board[]; canClose: boolean; onClose: () => void; onCreate: (input: NewProjectInput) => Promise<void>; onImport: () => void }) {
-  const [name, setName] = useState('Untitled Project')
+export function NewProjectDialog({ boards, existingNames, compilerMissing, canClose, onClose, onCreate, onImport }: { boards: Board[]; existingNames: string[]; compilerMissing: boolean; canClose: boolean; onClose: () => void; onCreate: (input: NewProjectInput) => Promise<void>; onImport: () => void }) {
+  const [typed, setTyped] = useState<string | null>(null) // Null while the suggested name is in use.
   const [boardId, setBoard] = useState<ProjectContent['boardId']>('uno')
   const [template, setTemplate] = useState<string>('blink')
   const [touched, setTouched] = useState(false)
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState('')
   const dialog = useRef<HTMLDialogElement>(null), field = useRef<HTMLInputElement>(null)
-  const problem = nameError(name, 'Project name')
   // The analog dimmer needs an ADC, which the Raspberry Pi does not have.
   const choices = TEMPLATES.filter(item => boardId !== 'pi4' || item.id !== 'dimmer')
   const selected = choices.some(item => item.id === template) ? template : 'blink'
+  const name = typed ?? suggestName(choices.find(item => item.id === selected)!.title, existingNames)
+  const problem = nameError(name, 'Project name')
 
   useEffect(() => {
     if (dialog.current && !dialog.current.open) dialog.current.showModal()
@@ -48,8 +59,9 @@ export function NewProjectDialog({ boards, canClose, onClose, onCreate, onImport
     <span className="eyebrow">Your Next Project</span><h1 id="new-project-title">Start a New Project</h1>
     <p>Code, connections and real results in a local workspace. No account, no paid compiler, AI optional.</p>
     <form onSubmit={submit} noValidate>
-      <label className="field"><span>Project Name</span><input ref={field} aria-label="Project name" value={name} maxLength={100} required spellCheck={false} aria-invalid={touched && !!problem} aria-describedby={touched && problem ? 'new-name-error' : undefined} onChange={event => { setName(typingName(event.target.value)); setTouched(true) }} onBlur={() => setName(cleanName(name))} />{touched && problem && <span className="field-error" id="new-name-error" role="alert">{problem}</span>}</label>
+      <label className="field"><span>Project Name</span><input ref={field} aria-label="Project name" value={name} maxLength={100} required spellCheck={false} aria-invalid={touched && !!problem} aria-describedby={touched && problem ? 'new-name-error' : undefined} onChange={event => { setTyped(typingName(event.target.value)); setTouched(true) }} onBlur={() => { if (typed !== null) setTyped(cleanName(typed)) }} />{touched && problem && <span className="field-error" id="new-name-error" role="alert">{problem}</span>}</label>
       <label className="field"><span>Target Board</span><select aria-label="Target board" value={boardId} disabled={!boards.length} onChange={event => setBoard(event.target.value as ProjectContent['boardId'])}>{boards.length ? boards.map(board => <option key={board.id} value={board.id}>{board.name}</option>) : <option value="uno">Loading boards…</option>}</select></label>
+      {compilerMissing && boardId !== 'pi4' && <p className="warning-note" role="note">{COMPILER_HELP}</p>}
       <fieldset className="template-cards"><legend>Starting Point</legend>{choices.map(({ id, title, text, icon: Icon }) => <label key={id} className="template-card"><input type="radio" name="template" value={id} checked={selected === id} onChange={() => setTemplate(id)} /><Icon size={18} aria-hidden="true" /><strong>{title}</strong><span>{text}</span></label>)}</fieldset>
       {failure && <p className="field-error" role="alert">{failure}</p>}
       <button type="submit" className="primary create-project" disabled={busy || !boards.length}>{busy ? <><Loader2 className="spin" size={16} />Creating…</> : <>Create Project<ArrowRight size={16} /></>}</button>
