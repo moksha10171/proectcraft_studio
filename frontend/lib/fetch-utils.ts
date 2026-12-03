@@ -33,34 +33,9 @@ export async function fetchWithTimeout(
     }
 }
 
-/**
- * Error logging utility
- * Replace with proper logging service (Sentry, LogRocket, etc.) in production
- */
+/** Logs errors to the console during development only. Nothing is sent anywhere. */
 export function logError(message: string, context?: Record<string, unknown>): void {
-    // In production, send to logging service
-    // For now, only log in development
     if (process.env.NODE_ENV === 'development') {
         console.error(`[ERROR] ${message}`, context);
     }
-
-    // TODO: Send to Sentry or other error tracking service
-    // Sentry.captureException(new Error(message), { extra: context });
-}
-
-/**
- * Performance tracking utility
- * Track API response times and other metrics
- */
-export function trackMetric(
-    name: string,
-    value: number,
-    tags?: Record<string, string | number | boolean>
-): void {
-    // In production, send to monitoring service
-    if (process.env.NODE_ENV === 'development') {
-        console.log(`[METRIC] ${name}: ${value}ms`, tags);
-    }
-
-    // TODO: Send to monitoring service (Vercel Analytics, DataDog, etc.)
 }
