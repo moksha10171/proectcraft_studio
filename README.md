@@ -74,10 +74,13 @@ cd projectcraft_studio
 corepack enable
 corepack prepare pnpm@10.13.1 --activate
 pnpm install --frozen-lockfile
-pnpm setup:backend
-pnpm env:init
+pnpm bootstrap   # Python environment, .env.local and a report of what is ready
 pnpm dev
 ```
+
+`pnpm check:setup` repeats that report at any time and prints the exact command for
+anything missing. To try the Studio without installing a compiler, create a
+Raspberry Pi project: its Python simulation runs in the browser.
 
 Open [Studio](http://localhost:3000/studio). Configure **Studio → Assistant → Configure AI providers** or set
 `GEMINI_API_KEY` / `GROQ_API_KEY` in `frontend/.env.local` and restart the backend.
@@ -108,8 +111,9 @@ toolchain. Install any declared libraries at their specified versions, for examp
    reported instead of overwriting its work. Unsaved drafts can be exported.
    In the editor, Ctrl + M switches Tab between indenting and moving focus. Drag
    the bar above the results, or focus it and use the arrow keys, to resize them.
-3. Build (or Check syntax for Python). Click a diagnostic to reach its file and line. Editing after a build
-   marks that result stale and disables execution until you rebuild.
+3. Press Run, or Ctrl/⌘ + Enter. It builds first (checks syntax for Python) when
+   the source has changed, then simulates. Build only compiles. Click a diagnostic
+   to reach its file and line.
 4. On Uno, Run executes the compiled HEX in a worker; on Raspberry Pi, Run
    simulates the Python script (the first run downloads the interpreter, about
    13 MB). Press buttons and move

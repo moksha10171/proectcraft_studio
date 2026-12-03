@@ -14,6 +14,8 @@
     "test": "pnpm --dir frontend test",
     "test:backend": "backend/.venv/bin/python -m pytest backend/tests -q",
     "setup:backend": "node scripts/backend.mjs --setup",
+    "check:setup": "node scripts/check-setup.mjs",
+    "bootstrap": "pnpm setup:backend && pnpm env:init && node scripts/check-setup.mjs",
     "test:e2e": "node scripts/browser-smoke.mjs",
     "test:a11y": "node scripts/a11y-check.mjs",
     "test:ui": "node scripts/ui-check.mjs"
