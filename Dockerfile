@@ -12,7 +12,7 @@ COPY scripts ./scripts
 COPY data ./data
 ARG NEXT_PUBLIC_APP_URL=http://localhost:3000
 ARG NEXT_PUBLIC_APP_NAME=ProjectCraft
-ARG NEXT_PUBLIC_GITHUB_URL=https://github.com/moksha10171/proectcraft_studio
+ARG NEXT_PUBLIC_GITHUB_URL=https://github.com/moksha10171/projectcraft_studio
 ENV NEXT_OUTPUT=standalone BACKEND_URL=http://backend:8000 NEXT_TELEMETRY_DISABLED=1
 RUN pnpm build
 

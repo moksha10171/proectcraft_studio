@@ -26,7 +26,7 @@ export function getServerEnvStatus(): EnvStatus {
     hasAiProvider: hasGeminiKey || hasGroqKey,
     appUrl: process.env.NEXT_PUBLIC_APP_URL?.trim() || 'http://localhost:3000',
     appName: process.env.NEXT_PUBLIC_APP_NAME?.trim() || 'ProjectCraft',
-    githubUrl: process.env.NEXT_PUBLIC_GITHUB_URL?.trim() || 'https://github.com/moksha10171/proectcraft_studio',
+    githubUrl: process.env.NEXT_PUBLIC_GITHUB_URL?.trim() || 'https://github.com/moksha10171/projectcraft_studio',
     geminiModel: process.env.GEMINI_MODEL?.trim() || 'gemini-flash-latest',
     groqModel: process.env.GROQ_MODEL?.trim() || 'openai/gpt-oss-120b',
     nodeEnv: process.env.NODE_ENV || 'development',

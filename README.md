@@ -1,6 +1,6 @@
 # ProjectCraft Studio
 
-[![CI](https://github.com/moksha10171/proectcraft_studio/actions/workflows/ci.yml/badge.svg)](https://github.com/moksha10171/proectcraft_studio/actions/workflows/ci.yml)
+[![CI](https://github.com/moksha10171/projectcraft_studio/actions/workflows/ci.yml/badge.svg)](https://github.com/moksha10171/projectcraft_studio/actions/workflows/ci.yml)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 A self-hosted, open-source workbench for **Arduino, Raspberry Pi and IoT learning**.
@@ -69,8 +69,8 @@ Use Node.js 22 LTS, pnpm 10.13.1 and Python 3.12. Native development works on Li
 macOS and Windows with these installed. Docker is an alternative.
 
 ```bash
-git clone https://github.com/moksha10171/proectcraft_studio.git
-cd proectcraft_studio
+git clone https://github.com/moksha10171/projectcraft_studio.git
+cd projectcraft_studio
 corepack enable
 corepack prepare pnpm@10.13.1 --activate
 pnpm install --frozen-lockfile

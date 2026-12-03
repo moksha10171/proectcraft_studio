@@ -310,7 +310,7 @@ export default function Workbench() {
           <button type="button" className="rail-action" disabled={!project} onClick={() => { setRailOpen(false); setResults('runs'); setSurface('results') }}><History size={15} />Run History<span className="count">{runs.length}</span></button>
         </div>
         <FileSection key={project?.id} draft={draft} activeFile={currentFile?.name} onOpen={name => { setActiveFile(name); setSurface('code'); setRailOpen(false) }} onChange={(files, active) => { if (draftRef.current) { change({ ...draftRef.current, files }); setActiveFile(active) } }} />
-        <div className="rail-footer"><span className="eyebrow"><span className="status-dot" />Local Workspace</span><p>Your files and your tools.<br />AI is always optional.</p><a href="https://github.com/moksha10171/proectcraft_studio" target="_blank" rel="noreferrer">Source and Setup ↗</a></div></aside>
+        <div className="rail-footer"><span className="eyebrow"><span className="status-dot" />Local Workspace</span><p>Your files and your tools.<br />AI is always optional.</p><a href="https://github.com/moksha10171/projectcraft_studio" target="_blank" rel="noreferrer">Source and Setup ↗</a></div></aside>
       {railOpen && <button className="mobile-rail-backdrop" aria-label="Dismiss Workspace Navigation" tabIndex={-1} onClick={() => setRailOpen(false)} />}<main className="workbench-main">
         <div className="workbench-toolbar"><div className="board-picker"><Cpu size={16} /><label className="sr-only" htmlFor="board-profile">Board Profile</label><select id="board-profile" value={draft?.boardId || 'uno'} disabled={!draft || running} onChange={e => {
         if (!draft) return

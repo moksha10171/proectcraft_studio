@@ -25,7 +25,7 @@ services:
       args:
         NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
         NEXT_PUBLIC_APP_NAME: ${NEXT_PUBLIC_APP_NAME:-ProjectCraft}
-        NEXT_PUBLIC_GITHUB_URL: ${NEXT_PUBLIC_GITHUB_URL:-https://github.com/moksha10171/proectcraft_studio}
+        NEXT_PUBLIC_GITHUB_URL: ${NEXT_PUBLIC_GITHUB_URL:-https://github.com/moksha10171/projectcraft_studio}
     ports:
       - "127.0.0.1:${PROJECTCRAFT_PORT:-3000}:3000"
     environment:

@@ -8,8 +8,8 @@ Read [scope](README.md), [architecture](README.md),
 ## Setup and checks
 
 ```bash
-git clone https://github.com/moksha10171/proectcraft_studio.git
-cd proectcraft_studio
+git clone https://github.com/moksha10171/projectcraft_studio.git
+cd projectcraft_studio
 pnpm install --frozen-lockfile
 pnpm setup:backend
 pnpm env:init
@@ -73,6 +73,6 @@ Provider calls belong in backend adapters, not UI components.
 
 ## Reporting issues
 
-Use [GitHub Issues](https://github.com/moksha10171/proectcraft_studio/issues).
+Use [GitHub Issues](https://github.com/moksha10171/projectcraft_studio/issues).
 Include reproduction steps, OS, Node/Python versions and sanitized errors.
 Follow [SECURITY.md](SECURITY.md) for private vulnerability reports.
