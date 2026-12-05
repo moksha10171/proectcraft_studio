@@ -203,6 +203,11 @@ try {
     await page.keyboard.insertText(' again')
     await page.getByText(/Simulation stopped because the code or wiring changed/).waitFor()
     await page.getByRole('button', { name: 'Run', exact: true }).waitFor()
+    // Removing a part says what went and puts it back in one click.
+    await page.getByRole('button', { name: 'Remove LED', exact: true }).click()
+    await page.getByText('Removed LED and its connections.').waitFor()
+    await page.getByRole('button', { name: 'Restore', exact: true }).click()
+    await page.getByRole('button', { name: 'Remove LED', exact: true }).waitFor()
   }
 
   // Raspberry Pi Python: simulated RPi.GPIO/gpiozero on a virtual clock, with the same analyzer and circuit view.
@@ -374,6 +379,11 @@ try {
   await page.getByRole('button', { name: 'Undo', exact: true }).click()
   await page.waitForFunction(() => !/reviewed\s+proposal/.test(document.querySelector('.monaco-editor')?.textContent || ''))
   assert.deepEqual((await (await page.request.get(recoveryUrl)).json()).files, recovered.files)
+  // Redo brings the change back, and Undo returns again without losing either version.
+  await page.getByRole('button', { name: 'Redo', exact: true }).click()
+  await page.waitForFunction(() => /reviewed\s+proposal/.test(document.querySelector('.monaco-editor')?.textContent || ''))
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  await page.waitForFunction(() => !/reviewed\s+proposal/.test(document.querySelector('.monaco-editor')?.textContent || ''))
 
   // Assistant loop end to end, driven by a scripted OpenAI-compatible endpoint (a test double, not an AI model):
   // read → exact edit → real draft build → one proposal with its verification → user applies.

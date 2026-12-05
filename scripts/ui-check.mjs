@@ -226,6 +226,15 @@ try {
   await page.locator('.monaco-editor').first().waitFor()
   await page.evaluate(() => localStorage.removeItem('studio-model-sections'))
   await page.reload({ waitUntil: 'networkidle' })
+  // A slow build shows that it is still working, and for how long.
+  await page.route('**/api/workbench/projects/*/build', async route => { await new Promise(resolve => setTimeout(resolve, 3000)); await route.fulfill({ status: 503, json: { detail: 'Slow build stand-in' } }) })
+  await page.getByRole('button', { name: 'Build', exact: true }).click()
+  await page.getByRole('progressbar', { name: 'Build in progress' }).waitFor()
+  await page.getByText(/(Compiling|Checking)… [1-9] s/).waitFor()
+  await page.getByText('Slow build stand-in').waitFor()
+  assert.equal(await page.getByRole('progressbar').count(), 0)
+  await page.getByRole('button', { name: 'Dismiss Message' }).click()
+
   await page.getByRole('button', { name: 'Assistant', exact: true }).click()
   await page.getByRole('button', { name: 'Configure AI Providers' }).click()
   await page.getByRole('combobox', { name: 'New Provider' }).selectOption('custom')
@@ -241,6 +250,12 @@ try {
   await page.getByText('Max tokens must be between 512 and 32768.').waitFor()
   await page.getByLabel('Max Tokens').fill('4096')
   assert.equal(await page.getByRole('button', { name: 'Test Connection' }).isDisabled(), false)
+  // Model names come from the provider, so nobody has to guess them.
+  await page.route('**/api/agent/models', route => route.fulfill({ json: { models: ['qwen-test:7b', 'llama-test:8b'] } }))
+  await page.getByRole('button', { name: 'Load Models' }).click()
+  await page.getByText('2 models available to this account.').waitFor()
+  await page.getByRole('combobox', { name: 'Available Models' }).selectOption('llama-test:8b')
+  assert.equal(await page.getByLabel('Model ID', { exact: true }).inputValue(), 'llama-test:8b')
   await context.close()
 } finally {
   await browser.close()

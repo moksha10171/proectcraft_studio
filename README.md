@@ -111,6 +111,8 @@ toolchain. Install any declared libraries at their specified versions, for examp
    reported instead of overwriting its work. Unsaved drafts can be exported.
    In the editor, Ctrl + M switches Tab between indenting and moving focus. Drag
    the bar above the results, or focus it and use the arrow keys, to resize them.
+Undo and Redo step through saved revisions, and removing a part offers to
+   restore it.
 3. Press Run, or Ctrl/⌘ + Enter. It builds first (checks syntax for Python) when
    the source has changed, then simulates. Build only compiles. Click a diagnostic
    to reach its file and line.
@@ -143,6 +145,7 @@ Defaults: `gemini-flash-latest` (follows Google's newest Flash model),
 `openai/gpt-oss-120b` (Groq), `gpt-5.4-mini` (OpenAI) and `claude-haiku-5-5`
 (Anthropic). Model names change often, so the Model ID field also suggests the
 previous release for each provider and accepts any ID the provider offers.
+**Load Models** asks the provider which models your key can use.
 Choose a model your account/server actually provides. Hosted providers require
 credentials. Custom servers can use native tools or the documented text tool-call
 fallback; model support varies. For native Ollama use
