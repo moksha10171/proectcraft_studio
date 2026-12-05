@@ -35,9 +35,11 @@ def mirror_workspace(db: Session, project: Project):
         repo.upsert_file(db, project.id, name=file.name, content=file.content, type=file.type)
 
 
-def save_project(db: Session, project_id: str, content: ProjectContent, base_revision: int | None = None) -> Project:
+def save_project(db: Session, project_id: str, content: ProjectContent, base_revision: int | None = None,
+                 restored_from: int | None = None, redo_to: int | None = None) -> Project:
     revision = (base_revision or 0) + 1
-    project = Project(**content.model_dump(), id=project_id, revision=revision, updatedAt=timestamp(), sourceHash=source_hash(content))
+    project = Project(**content.model_dump(), id=project_id, revision=revision, updatedAt=timestamp(), sourceHash=source_hash(content),
+                      restoredFrom=restored_from, redoTo=redo_to)
     encoded = project.model_dump_json()
     if base_revision is None:
         db.add(ExperimentProject(id=project_id, revision=revision, document=encoded))
@@ -51,6 +53,37 @@ def save_project(db: Session, project_id: str, content: ProjectContent, base_rev
     mirror_workspace(db, project)
     db.commit()
     return project
+
+
+def _revision(db: Session, project_id: str, number: int) -> Project:
+    row = db.get(ExperimentRevision, f'{project_id}:{number}')
+    if not row:
+        raise HTTPException(409, 'No earlier revision')
+    return Project.model_validate_json(row.document)
+
+
+def _content(project: Project) -> ProjectContent:
+    return ProjectContent.model_validate(project.model_dump(include=set(ProjectContent.model_fields)))
+
+
+def step_history(db: Session, project_id: str, base_revision: int, direction: str) -> Project:
+    """Undo or redo by saving an earlier state as a new revision, so nothing is ever erased."""
+    current = get_project(db, project_id)
+    if current.revision != base_revision:
+        raise HTTPException(409, f'Project changed. Reload before you {direction}.')
+    if direction == 'undo':
+        # Count back from the state on screen, which after an undo is older than the revision number.
+        number = (current.restoredFrom or current.revision) - 1
+        if number < 1:
+            raise HTTPException(409, 'No earlier revision')
+        target = _revision(db, project_id, number)
+        restored_from, redo_to = target.restoredFrom or number, current.revision
+    else:
+        if not current.redoTo:
+            raise HTTPException(409, 'Nothing to redo')
+        target = _revision(db, project_id, current.redoTo)
+        restored_from, redo_to = target.restoredFrom or current.redoTo, target.redoTo
+    return save_project(db, project_id, _content(target), current.revision, restored_from, redo_to)
 
 
 def create_project(db: Session, content: ProjectContent):

@@ -7,13 +7,13 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db.models import ExperimentProject, ExperimentRevision, ExperimentPatch, ExperimentRun, Workspace
+from app.db.models import ExperimentProject, ExperimentPatch, ExperimentRun, Workspace
 from app.config import PROJECTS_DIR
 from app.db import repo
 from app.domain.project import Name, Source, Contract, ProjectContent, SaveProject, ProposedFiles, Diagnostic, Dependency, BOARDS
 from app.routes.projects import _get_projects
 from app.routes.studio import get_db
-from app.services.experiments import get_project, save_project, create_project, propose_files, decide_patch
+from app.services.experiments import get_project, save_project, create_project, propose_files, decide_patch, step_history
 from app.services.builds import build_project
 
 router = APIRouter(prefix='/workbench', tags=['workbench'])
@@ -361,14 +361,12 @@ def update_project(project_id: str, body: SaveProject, db: Session = Depends(get
 
 @router.post('/projects/{project_id}/undo')
 def undo(project_id: str, body: UndoBody, db: Session = Depends(get_db)):
-    current = get_project(db, project_id)
-    if current.revision != body.baseRevision:
-        raise HTTPException(409, 'Project changed. Reload before undoing.')
-    previous = db.get(ExperimentRevision, f'{project_id}:{current.revision - 1}')
-    if not previous:
-        raise HTTPException(409, 'No earlier revision')
-    content = ProjectContent.model_validate({k: v for k, v in json.loads(previous.document).items() if k in ProjectContent.model_fields})
-    return save_project(db, project_id, content, current.revision)
+    return step_history(db, project_id, body.baseRevision, 'undo')
+
+
+@router.post('/projects/{project_id}/redo')
+def redo(project_id: str, body: UndoBody, db: Session = Depends(get_db)):
+    return step_history(db, project_id, body.baseRevision, 'redo')
 
 
 @router.get('/projects/{project_id}/export')

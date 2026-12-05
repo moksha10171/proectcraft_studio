@@ -118,6 +118,9 @@ class Project(ProjectContent):
     revision: int = Field(ge=1)
     updatedAt: str
     sourceHash: str
+    # Set only on revisions made by undo or redo: whose content this repeats, and what redo would restore.
+    restoredFrom: int | None = None
+    redoTo: int | None = None
 
 
 class SaveProject(Contract):

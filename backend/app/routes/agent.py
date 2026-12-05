@@ -103,6 +103,25 @@ async def agent_post(request: AgentRequest, db: Session = Depends(get_db)):
     )
 
 
+class ModelQuery(BaseModel):
+    model_config = {"extra": "forbid"}
+    provider: Literal['gemini', 'groq', 'openai', 'anthropic', 'custom']
+    apiKey: str = Field(default="", max_length=500)
+    baseUrl: str = Field(default="", max_length=2000)
+
+
+@router.post("/models")
+async def models(query: ModelQuery):
+    """The models this provider offers to this key."""
+    from app.agent.model_list import ModelListError, list_models
+    try:
+        return {"models": await list_models(query.model_dump())}
+    except ValueError as error:
+        raise HTTPException(400, str(error)) from error
+    except ModelListError as error:
+        raise HTTPException(502, str(error)) from error
+
+
 class ClientResult(BaseModel):
     """What the browser reports for a client-side tool call. Treated as data, never as instructions."""
     model_config = {"extra": "forbid"}
