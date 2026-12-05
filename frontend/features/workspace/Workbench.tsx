@@ -2,12 +2,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
-import { ArrowRight, Bot, Check, CircuitBoard, Code2, Cpu, Download, FolderOpen, History, Loader2, Moon, Play, Plus, RotateCcw, Save, Square, Sun, Upload, X } from 'lucide-react'
+import { ArrowRight, Bot, Check, CircuitBoard, Code2, Cpu, Download, FolderOpen, History, Loader2, Moon, Play, Plus, RotateCcw, RotateCw, Save, Square, Sun, Upload, X } from 'lucide-react'
 import { useTheme } from 'next-themes'
 import type { OnMount } from '@monaco-editor/react'
 import { loader } from '@monaco-editor/react'
 import type { editor } from 'monaco-editor'
-import { request, contentOf, type Board, type Project, type ProjectContent, type Patch, type Run, type TraceEvent, type WiringReport } from '../project/types'
+import { request, contentOf, type Board, type Circuit, type Project, type ProjectContent, type Patch, type Run, type TraceEvent, type WiringReport } from '../project/types'
 import { CircuitCanvas } from '../circuit/CircuitCanvas'
 import { WiringCheck } from '../circuit/WiringCheck'
 import { analogInputs, buttonInputs } from '../circuit/graph'
@@ -37,6 +37,16 @@ function changesExecution(before: ProjectContent, after: ProjectContent): boolea
   return before.files !== after.files || before.boardId !== after.boardId || (before.circuit !== after.circuit && wiring(before) !== wiring(after))
 }
 
+const connectivity = (circuit: Circuit) => JSON.stringify([circuit.parts.map(p => p.id).sort(), circuit.nets.map(n => [...n.terminals].sort().join(' ')).sort()])
+
+/** What an edit took away, or null. Merging two connections is not a removal. */
+function removalText(before: Circuit, after: Circuit): string | null {
+  const part = before.parts.find(p => !after.parts.some(q => q.id === p.id))
+  if (part) return `Removed ${part.label} and its connections.`
+  const kept = new Set(after.nets.flatMap(n => n.terminals))
+  return before.nets.some(n => n.terminals.some(t => !kept.has(t))) ? 'Removed a connection.' : null
+}
+
 /** Per-frame duty ripples when a PWM period does not divide the 10 ms frame; an exponential average steadies the LED glow. */
 function smoothLevels(previous: Record<string, number>, next: Record<string, number>, alpha = 0.3): Record<string, number> {
   const result: Record<string, number> = {}
@@ -53,7 +63,8 @@ export default function Workbench() {
   const stopTask = useRef<Promise<void> | null>(null)
   const [saveState, setSaveState] = useState('Saved'), [error, setError] = useState(''), [loading, setLoading] = useState(true)
   const [activeFile, setActiveFile] = useState('sketch.ino'), [runs, setRuns] = useState<Run[]>([]), [patches, setPatches] = useState<Patch[]>([])
-  const [run, setRun] = useState<Run | null>(null), [building, setBuilding] = useState(false)
+  const [run, setRun] = useState<Run | null>(null), [builder, setBuilder] = useState<'build' | 'run' | null>(null), [buildSeconds, setBuildSeconds] = useState(0)
+  const [removed, setRemoved] = useState<{ projectId: string; text: string; before: Circuit; after: string } | null>(null)
   const [surface, setSurface] = useState<'code' | 'circuit' | 'results'>('code'), [results, setResults] = useState('problems'), [assistant, setAssistant] = useState(false)
   const [railOpen, setRailOpen] = useState(false)
   const [wiring, setWiring] = useState<WiringReport | null>(null), [wiringError, setWiringError] = useState('')
@@ -62,6 +73,7 @@ export default function Workbench() {
   const [running, setRunning] = useState(false), [events, setEvents] = useState<TraceEvent[]>([]), [timeUs, setTimeUs] = useState(0), [states, setStates] = useState<Record<string, number>>({}), [levels, setLevels] = useState<Record<string, number>>({}), [dropped, setDropped] = useState(0), [notice, setNotice] = useState(''), [timing, setTiming] = useState<Timing>({}), timingRef = useRef<Timing>({})
   const worker = useRef<Worker | null>(null), trace = useRef<TraceEvent[]>([]), clock = useRef(0), lost = useRef(0), executing = useRef<{ projectId: string; buildId: string } | null>(null)
   const pressed = useRef(new Set<string>())
+  const building = builder !== null
   const buildingRef = useRef(false), shortcut = useRef<() => void>(() => {})
   const [compilerMissing, setCompilerMissing] = useState(false)
   const [pots, setPots] = useState<Record<string, number>>({}), potsRef = useRef<Record<string, number>>({})
@@ -190,7 +202,7 @@ export default function Workbench() {
   const build = useCallback(async (forRun = false): Promise<Run | null> => {
     if (buildingRef.current) return null
     try {
-      buildingRef.current = true; setBuilding(true); setError(''); await stop()
+      buildingRef.current = true; setBuilder(forRun ? 'run' : 'build'); setError(''); await stop()
       const saved = await persist()
       const result = await request<Run>(`/projects/${saved.id}/build`, { method: 'POST', body: JSON.stringify({ revision: saved.revision }) })
       if (projectRef.current?.id !== saved.id) return null
@@ -201,8 +213,16 @@ export default function Workbench() {
       await refreshRecords(saved.id)
       return result
     } catch (e) { setError(e instanceof Error ? e.message : 'Build failed'); return null }
-    finally { buildingRef.current = false; setBuilding(false) }
+    finally { buildingRef.current = false; setBuilder(null) }
   }, [stop, persist, refreshRecords])
+
+  // A compile can take a while: show that it is still working, and for how long.
+  useEffect(() => {
+    if (!building) return
+    setBuildSeconds(0)
+    const started = Date.now(), timer = setInterval(() => setBuildSeconds(Math.floor((Date.now() - started) / 1000)), 500)
+    return () => clearInterval(timer)
+  }, [building])
 
   /** Run is one step: it builds first whenever the current source has no passing build. */
   const start = async () => {
@@ -285,10 +305,23 @@ export default function Workbench() {
       const anchor = document.createElement('a'); anchor.href = url; anchor.download = `${saved.name.replace(/[^a-z0-9_-]/gi, '-')}.projectcraft.json`; anchor.click(); setTimeout(() => URL.revokeObjectURL(url), 1000)
     } catch (e) { setError(e instanceof Error ? e.message : 'Export failed') }
   }
-  const undo = async () => {
-    try { const saved = await persist(); const previous = await request<Project>(`/projects/${saved.id}/undo`, { method: 'POST', body: JSON.stringify({ baseRevision: saved.revision }) }); await activate(previous); setProjects(list => list.map(p => p.id === previous.id ? previous : p)) }
-    catch (e) { setError(e instanceof Error ? e.message : 'Cannot undo') }
+  /** Undo and redo step through saved revisions without disturbing the open file, results or panels. */
+  const step = async (direction: 'undo' | 'redo') => {
+    try {
+      await stop(); const saved = await persist()
+      const next = await request<Project>(`/projects/${saved.id}/${direction}`, { method: 'POST', body: JSON.stringify({ baseRevision: saved.revision }) })
+      if (projectRef.current?.id !== next.id) return
+      projectRef.current = next; draftRef.current = contentOf(next); setProject(next); setDraft(contentOf(next)); setProjects(list => list.map(p => p.id === next.id ? next : p))
+      setSaveState('Saved'); setError(''); setNameEdit(null); setRemoved(null)
+    } catch (e) { setError(e instanceof Error ? e.message : `Cannot ${direction}`) }
   }
+  const editCircuit = (circuit: Circuit) => {
+    if (!draftRef.current || !projectRef.current) return
+    const before = draftRef.current.circuit, text = removalText(before, circuit)
+    change({ ...draftRef.current, circuit })
+    setRemoved(text ? { projectId: projectRef.current.id, text, before, after: connectivity(circuit) } : null)
+  }
+  const restoreRemoved = () => { if (removed && draftRef.current) change({ ...draftRef.current, circuit: removed.before }); setRemoved(null) }
   const decide = async (patch: Patch, action: 'apply' | 'reject') => {
     if (action === 'apply') await stop()
     const saved = await persist()
@@ -338,6 +371,7 @@ export default function Workbench() {
       <div className="header-actions"><button className="icon-button" aria-label="Toggle Color Theme" title="Toggle Color Theme" onClick={() => setTheme(resolvedTheme === 'light' ? 'dark' : 'light')}>{resolvedTheme === 'light' ? <Moon size={17} /> : <Sun size={17} />}</button><button onClick={exportProject} disabled={!project} aria-label="Export" title="Export the project and its run records"><Download size={16} /><span>Export</span></button><button aria-label="Assistant" aria-pressed={assistant} onClick={() => { if (!assistant && project) void refreshRecords(project.id); setAssistant(!assistant) }} disabled={!project} title="Project Assistant"><Bot size={16} /><span>Assistant</span></button></div>
     </header>
     {notice && <div role="status" className="workbench-notice">{notice}</div>}
+    {removed && removed.projectId === project?.id && draft && connectivity(draft.circuit) === removed.after && <div role="status" className="workbench-notice"><span>{removed.text}</span><button type="button" className="small-button" onClick={restoreRemoved}>Restore</button><button type="button" className="icon-button" aria-label="Dismiss Removal Notice" onClick={() => setRemoved(null)}><X size={14} /></button></div>}
     {compilerMissing && draft && draft.boardId !== 'pi4' && <div role="note" className="workbench-notice"><span>{COMPILER_HELP}</span></div>}
     {error && <div role="alert" className="workbench-error"><span>{error}</span><button onClick={() => project ? void persist().then(() => setError('')).catch(e => setError(e.message)) : void load()}>{project ? 'Retry Save' : 'Retry Connection'}</button>{project && <button onClick={downloadDraft}>Export Local Draft</button>}<button className="icon-button" aria-label="Dismiss Message" onClick={() => setError('')}><X size={14} /></button></div>}
     <div className="workbench-body">
@@ -357,7 +391,8 @@ export default function Workbench() {
         const unknown = draft.circuit.nets.flatMap(n => n.terminals).filter(t => t.startsWith('board:') && !nextBoard.pins.includes(t.slice(6)))
         if (unknown.length) { setError(`Remove incompatible connections first: ${unknown.join(', ')}`); return }
         change({ ...draft, boardId: nextBoard.id, coreVersion: nextBoard.id === 'pi4' ? null : draft.coreVersion || '1.8.8' })
-      }}>{boards.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select></div><span className="target-capability">{board?.fqbn || 'Python syntax check'}</span><div className="build-controls"><button className="quiet-button" aria-label="Undo" onClick={undo} disabled={!project || project.revision < 2 || running} title="Restore the previous revision"><RotateCcw size={15} /><span>Undo</span></button><button className="build-button" onClick={() => void build()} disabled={!project || building}>{building ? <Loader2 className="spin" size={15} /> : <Check size={16} />}{building ? 'Building…' : draft?.boardId === 'pi4' ? 'Check Syntax' : 'Build'}</button><button className="primary" disabled={!running && (!project || !simulated || building)} onClick={() => void start()} title={!simulated ? 'Only the Arduino Uno and Raspberry Pi Python are simulated; other targets compile only' : draft?.boardId === 'pi4' ? 'Run the script in the Python GPIO simulation (Ctrl/⌘ + Enter)' : 'Build if needed, then run the firmware in AVR8js (Ctrl/⌘ + Enter)'}>{running ? <Square size={14} /> : <Play size={14} />}{running ? 'Stop' : 'Run'}</button></div></div>
+      }}>{boards.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select></div><span className="target-capability">{board?.fqbn || 'Python syntax check'}</span><div className="build-controls"><button className="quiet-button" aria-label="Undo" onClick={() => void step('undo')} disabled={!project || running || building || (!dirty && (project.restoredFrom ?? project.revision) < 2)} title="Undo the last saved change to this project"><RotateCcw size={15} /><span>Undo</span></button><button className="quiet-button" aria-label="Redo" onClick={() => void step('redo')} disabled={!project?.redoTo || dirty || running || building} title="Redo the change you undid"><RotateCw size={15} /><span>Redo</span></button><button className="build-button" onClick={() => void build()} disabled={!project || building}>{builder === 'build' ? <Loader2 className="spin" size={15} /> : <Check size={16} />}{builder === 'build' ? 'Building…' : draft?.boardId === 'pi4' ? 'Check Syntax' : 'Build'}</button><button className="primary" disabled={!running && (!project || !simulated || building)} onClick={() => void start()} title={!simulated ? 'Only the Arduino Uno and Raspberry Pi Python are simulated; other targets compile only' : draft?.boardId === 'pi4' ? 'Run the script in the Python GPIO simulation (Ctrl/⌘ + Enter)' : 'Build if needed, then run the firmware in AVR8js (Ctrl/⌘ + Enter)'}>{running ? <Square size={14} /> : builder === 'run' ? <Loader2 className="spin" size={14} /> : <Play size={14} />}{running ? 'Stop' : builder === 'run' ? 'Building…' : 'Run'}</button></div></div>
+        {building && <div className="build-progress" role="progressbar" aria-label="Build in progress" />}
         <div className="mobile-surfaces" role="tablist" aria-label="Work Surface">{([['code', 'Code', Code2], ['circuit', 'Circuit', CircuitBoard], ['results', 'Results', History]] as const).map(([id, label, Icon]) => <button key={id} type="button" role="tab" aria-selected={surface === id} onClick={() => setSurface(id)}><Icon size={15} />{label}</button>)}</div>
         {loading ? <div className="workbench-empty"><Loader2 className="spin" />Opening your local workspace…</div> : !draft ? <div className="workbench-empty"><div className="welcome-mark"><CircuitBoard size={40} /></div><span className="eyebrow">A Workbench for Curious Minds</span><h1>Build Something.<br />Understand How It Works.</h1><p>Code, connect and inspect real firmware.<br />Start from a template. No AI key required.</p><button className="primary" onClick={() => setDialog(true)}>Create a Project<ArrowRight size={16} /></button></div> : <>
           <div className={`work-surfaces surface-${surface}`}>
@@ -365,10 +400,10 @@ export default function Workbench() {
               <div className="monaco-wrap"><Editor height="100%" path={`${project?.id}/${currentFile?.name}`} value={currentFile?.content || ''} language={currentFile?.name.endsWith('.py') ? 'python' : currentFile?.name.endsWith('.md') ? 'markdown' : 'cpp'} theme={resolvedTheme === 'light' ? 'vs' : 'vs-dark'} onChange={value => currentFile && change({ ...draft, files: draft.files.map(f => f.name === currentFile.name ? { ...f, content: value || '' } : f) })} onMount={(instance, monaco) => { editorRef.current = instance; monacoRef.current = monaco }} options={{ fontSize: 13, lineHeight: 23, minimap: { enabled: false }, padding: { top: 18 }, scrollBeyondLastLine: false, automaticLayout: true, wordWrap: 'on', fontFamily: 'ui-monospace, SFMono-Regular, Consolas, monospace' }} /></div>
               <div className="editor-footer"><span>{currentFile?.content.split('\n').length || 0} lines</span><span>UTF-8</span><span className="editor-hint">Ctrl + M lets Tab leave the editor</span><button title="Save now (Ctrl/⌘ + S)" onClick={() => void persist().catch(e => setError(e.message))}><Save size={12} />{saveState}</button></div>
             </section>
-            <section className="circuit-surface" aria-label="Circuit"><div className="surface-title"><span><CircuitBoard size={15} />Circuit</span><span className={running ? 'execution-label' : 'muted'}>{running ? '● Simulating' : 'Terminal View'}</span></div>{board && <CircuitCanvas circuit={draft.circuit} board={board} states={states} levels={levels} timing={timing} timeUs={timeUs} running={running} onButton={button} positions={pots} onPot={pot} onChange={circuit => change({ ...draft, circuit })} />}</section>
+            <section className="circuit-surface" aria-label="Circuit"><div className="surface-title"><span><CircuitBoard size={15} />Circuit</span><span className={running ? 'execution-label' : 'muted'}>{running ? '● Simulating' : 'Terminal View'}</span></div>{board && <CircuitCanvas circuit={draft.circuit} board={board} states={states} levels={levels} timing={timing} timeUs={timeUs} running={running} onButton={button} positions={pots} onPot={pot} onChange={editCircuit} />}</section>
           </div>
           <ResultsPanel tab={results} onTab={setResults} counts={{ problems: run?.diagnostics.length || 0, wiring: wiring?.findings.filter(f => f.severity !== 'info').length || 0 }}
-            status={stale ? 'Edited since the last build' : run ? `${run.status} · ${run.engine}` : 'No checks run yet'} statusTone={stale ? 'stale' : run?.valid ? 'passed' : ''}>
+            status={building ? `Building… ${buildSeconds} s` : stale ? 'Edited since the last build' : run ? `${run.status} · ${run.engine}` : 'No checks run yet'} statusTone={stale ? 'stale' : run?.valid ? 'passed' : ''}>
               {results === 'problems' && (run?.diagnostics.length ? run.diagnostics.map((d, i) => <button className="diagnostic" key={i} onClick={() => jump(d.file, d.line, d.column)}><span className={`severity ${d.severity}`}>{d.severity}</span><span>{d.message}</span>{d.file && <code>{d.file}:{d.line}</code>}</button>) : <p className="empty-result">{run?.valid ? stale ? `Showing a saved result from revision ${run.sourceRevision}. Run or build to check the current source.` : 'This revision passed its compiler check.' : simulated ? 'Press Run (Ctrl/⌘ + Enter) to build and simulate. Compiler problems appear here; select one to jump to its source.' : 'Press Build (Ctrl/⌘ + Enter) to compile. Select a problem to jump to its source.'}</p>)}
               {results === 'output' && <pre className="build-output">{run ? `Run ${run.id}\nRevision ${run.sourceRevision} · ${run.boardId} · ${run.durationMs} ms\n\n${run.output}` : 'No build output yet. Press Run or Build; AI is not required.'}</pre>}
               {results === 'plotter' && <Plotter events={events} timeUs={timeUs} />}
@@ -380,7 +415,7 @@ export default function Workbench() {
               {results === 'notes' && <label className="experiment-notes"><span>Prediction, observations and limitations</span><textarea aria-label="Project notes" maxLength={20_000} value={draft.notes} onChange={e => change({ ...draft, notes: e.target.value })} placeholder="What do you expect to happen? What did you observe?" /></label>}
           </ResultsPanel>
         </>}
-        <footer className="workbench-status"><span><span className="status-dot" />Local backend · {project ? `Project ${project.id.slice(0, 8)}` : 'Ready to begin'}</span><span>{running ? `${(timeUs / 1e6).toFixed(2)} s simulated` : 'Run builds first when needed'}</span><span><kbd>Ctrl/⌘</kbd><kbd>Enter</kbd> {simulated ? 'Run' : 'Build'}</span></footer>
+        <footer className="workbench-status"><span><span className="status-dot" />Local backend · {project ? `Project ${project.id.slice(0, 8)}` : 'Ready to begin'}</span><span>{running ? `${(timeUs / 1e6).toFixed(2)} s simulated` : building ? `${draft?.boardId === 'pi4' ? 'Checking' : 'Compiling'}… ${buildSeconds} s${buildSeconds >= 10 ? ' · a first build can take a while' : ''}` : 'Run builds first when needed'}</span><span><kbd>Ctrl/⌘</kbd><kbd>Enter</kbd> {simulated ? 'Run' : 'Build'}</span></footer>
       </main>
       {assistant && project && <Assistant key={project.id} project={project} patches={patches} beforeSend={persist} onPatch={patch => setPatches(list => [...list, patch])} onDecision={decide} onClose={() => setAssistant(false)} />}
     </div>

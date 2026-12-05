@@ -27,6 +27,21 @@ function ModelCard({ model, onActivate, onUpdate, onRemove, startOpen }: { model
   const native = model.supportsNativeTools ?? model.provider !== 'custom'
   const id = (field: string) => `${model.id}-${field}`
   const update = (changes: Partial<ModelSection>) => { setTest({ state: 'idle', message: '' }); onUpdate(changes) }
+  // A loaded list belongs to the provider, key and address it was asked with.
+  const account = `${model.provider}\n${model.apiKey}\n${model.baseUrl || ''}`
+  const [catalog, setCatalog] = useState<{ account: string; loading: boolean; models: string[]; message: string; failed?: boolean }>({ account: '', loading: false, models: [], message: '' })
+  const current = catalog.account === account ? catalog : null
+  const available = current?.models.length ? current.models : PROVIDER_MODEL_SUGGESTIONS[model.provider]
+  const loadModels = async () => {
+    setCatalog({ account, loading: true, models: [], message: 'Asking the provider for its models…' })
+    const finish = (models: string[], message: string, failed = false) => setCatalog(previous => previous.account === account ? { account, loading: false, models, message, failed } : previous)
+    try {
+      const response = await fetch('/api/agent/models', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ provider: model.provider, apiKey: model.apiKey, baseUrl: model.provider === 'custom' ? model.baseUrl || '' : '' }) })
+      const body = await response.json().catch(() => null)
+      if (!response.ok) return finish([], typeof body?.detail === 'string' ? body.detail : `The server answered HTTP ${response.status}.`, true)
+      finish(body.models, body.models.length ? `${body.models.length} model${body.models.length === 1 ? '' : 's'} available to this account.` : 'The provider listed no usable models.', !body.models.length)
+    } catch (error) { finish([], error instanceof Error ? error.message : 'Network error', true) }
+  }
 
   const runTest = async () => {
     setTest({ state: 'testing', message: 'Testing the connection…' })
@@ -56,7 +71,9 @@ function ModelCard({ model, onActivate, onUpdate, onRemove, startOpen }: { model
     {open && <div className="model-fields" id={id('fields')}>
       <label className="field"><span>Display Name</span><input id={id('name')} value={model.name} maxLength={100} aria-invalid={!!errors.name} aria-describedby={errors.name ? id('name-error') : undefined} onChange={e => update({ name: typingName(e.target.value) })} onBlur={() => update({ name: cleanName(model.name) })} />{errors.name && <span className="field-error" id={id('name-error')}>{errors.name}</span>}</label>
       <label className="field"><span>Provider</span><select value={model.provider} onChange={e => { const provider = e.target.value as AIProvider; update({ provider, model: PROVIDER_DEFAULT_MODELS[provider], baseUrl: PROVIDER_BASE_URLS[provider], supportsNativeTools: provider !== 'custom' }) }}>{PROVIDERS.map(provider => <option key={provider} value={provider}>{PROVIDER_LABELS[provider]}</option>)}</select></label>
-      <label className="field"><span>Model ID</span><input value={model.model} maxLength={200} spellCheck={false} autoCapitalize="none" list={id('models')} placeholder={PROVIDER_DEFAULT_MODELS[model.provider]} aria-invalid={!!errors.model} onChange={e => update({ model: cleanToken(e.target.value) })} /><datalist id={id('models')}>{PROVIDER_MODEL_SUGGESTIONS[model.provider].map(name => <option key={name} value={name} />)}</datalist>{errors.model && <span className="field-error">{errors.model}</span>}</label>
+      <div className="field"><label htmlFor={id('model')}><span>Model ID</span></label><div className="input-with-action"><input id={id('model')} value={model.model} maxLength={200} spellCheck={false} autoCapitalize="none" placeholder={PROVIDER_DEFAULT_MODELS[model.provider]} aria-invalid={!!errors.model} onChange={e => update({ model: cleanToken(e.target.value) })} /><button type="button" disabled={!!errors.baseUrl || current?.loading} onClick={() => void loadModels()}>{current?.loading && <Loader2 size={14} className="spin" />}Load Models</button></div>
+        {available.length > 0 && <select aria-label="Available Models" value={available.includes(model.model) ? model.model : ''} onChange={e => { if (e.target.value) update({ model: e.target.value }) }}><option value="">{current?.models.length ? 'Choose an Available Model' : 'Choose a Suggested Model'}</option>{available.map(name => <option key={name} value={name}>{name}</option>)}</select>}
+        {errors.model && <span className="field-error">{errors.model}</span>}<span role="status" className={current?.failed ? 'field-error' : 'field-hint'}>{current?.message || 'Type any model ID, or load the list your key can use.'}</span></div>
       <div className="field"><label htmlFor={id('key')}><span>API Key</span></label><div className="input-with-action"><input id={id('key')} type={showKey ? 'text' : 'password'} value={model.apiKey} autoComplete="off" spellCheck={false} autoCapitalize="none" placeholder={model.provider === 'custom' ? 'Optional for local servers' : 'Leave empty to use the server key'} onChange={e => update({ apiKey: cleanToken(e.target.value) })} /><button type="button" className="icon-button" aria-label={showKey ? 'Hide API Key' : 'Show API Key'} aria-pressed={showKey} onClick={() => setShowKey(value => !value)}>{showKey ? <EyeOff size={15} /> : <Eye size={15} />}</button></div><span className="field-hint">Stored in this browser; sent to your backend when you use the assistant.</span></div>
       {model.provider === 'custom' && <label className="field"><span>Base URL</span><input type="url" value={model.baseUrl || ''} maxLength={300} spellCheck={false} autoCapitalize="none" placeholder="http://localhost:11434/v1" aria-invalid={!!errors.baseUrl} onChange={e => update({ baseUrl: cleanToken(e.target.value) })} />{errors.baseUrl && <span className="field-error">{errors.baseUrl}</span>}</label>}
       <label className="field"><span>Temperature: {(model.temperature ?? 0.2).toFixed(1)}</span><input type="range" min="0" max="1" step="0.1" value={model.temperature ?? 0.2} onChange={e => update({ temperature: Number(e.target.value) })} /><span className="field-hint">Low values keep code edits predictable.</span></label>

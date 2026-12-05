@@ -4,7 +4,7 @@ export interface Net { id: string; label: string; terminals: string[] }
 export interface Circuit { parts: Part[]; nets: Net[] }
 export interface Dependency { name: string; version: string; source: string }
 export interface ProjectContent { name: string; boardId: 'uno' | 'nano' | 'mega' | 'pi4'; coreVersion: string | null; files: SourceFile[]; circuit: Circuit; dependencies: Dependency[]; notes: string }
-export interface Project extends ProjectContent { id: string; revision: number; schemaVersion: 1; updatedAt: string; sourceHash: string }
+export interface Project extends ProjectContent { id: string; revision: number; schemaVersion: 1; updatedAt: string; sourceHash: string; restoredFrom?: number | null; redoTo?: number | null }
 export interface Board { id: ProjectContent['boardId']; name: string; mode: 'arduino' | 'raspberry-pi'; fqbn: string | null; clockHz: number | null; emulator: string | null; pins: string[] }
 export interface Diagnostic { severity: 'error' | 'warning' | 'info'; message: string; file?: string; line?: number; column?: number }
 /** A digital level (`value`), an analog input stimulus in volts (`volts`, A0–A5) or UART text (`serial`). */
