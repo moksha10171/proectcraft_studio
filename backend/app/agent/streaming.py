@@ -44,7 +44,8 @@ async def _stream_gemini(
     tools: Optional[List[dict]] = None,
 ) -> AsyncIterator[bytes]:
     base = (base_url or "https://generativelanguage.googleapis.com/v1beta").rstrip("/")
-    url = f"{base}/models/{model}:streamGenerateContent?key={api_key}&alt=sse"
+    url = f"{base}/models/{model}:streamGenerateContent?alt=sse"
+    headers = {"x-goog-api-key": api_key}  # In a header, the key cannot end up in URLs or error messages.
 
     contents = gemini_messages(messages)
     body: Dict[str, Any] = {
@@ -66,7 +67,7 @@ async def _stream_gemini(
     candidate_tokens = 0
 
     async with httpx.AsyncClient(timeout=120.0) as client:
-        async with client.stream("POST", url, json=body) as resp:
+        async with client.stream("POST", url, json=body, headers=headers) as resp:
             if resp.status_code >= 400:
                 err = (await resp.aread()).decode("utf-8", errors="replace")[:300]
                 yield _encode({"type": "error", "message": f"Gemini API Error {resp.status_code}: {err}"})
